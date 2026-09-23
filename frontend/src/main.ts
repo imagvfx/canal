@@ -605,7 +605,7 @@ window.onkeydown = async function(ev) {
 			entryList.dataset.search = search;
 			let items = entryList.querySelectorAll(".item") as NodeListOf<HTMLElement>;
 			for (let it of Array.from(items)) {
-				if (!it.innerText.includes(search)) {
+				if (!it.innerText.toLowerCase().includes(search.toLowerCase())) {
 					it.classList.add("hidden");
 				} else {
 					it.classList.remove("hidden");
