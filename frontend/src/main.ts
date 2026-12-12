@@ -253,6 +253,16 @@ function toggleSceneListExpander(expander: HTMLElement, expand: boolean) {
 	}
 }
 
+// thumbnailSrc returns a data url of thumbnail data in base64.
+// Old thumbnails are png and new ones are webp.
+function thumbnailSrc(data: string): string {
+	// "UklGR" is base64 of "RIFF", the start of webp data.
+	if (data.startsWith("UklGR")) {
+		return "data:image/webp;base64," + data;
+	}
+	return "data:image/png;base64," + data;
+}
+
 function showThumbnailPopup(recentPath: HTMLElement) {
 	let popup = querySelector("#thumbnailPopup");
 	popup.classList.remove("on");
@@ -261,7 +271,7 @@ function showThumbnailPopup(recentPath: HTMLElement) {
 	item.style.height = "54px";
 	let path = recentPath.dataset.path as string;
 	App.GetThumbnail(path).then(function(thumb) {
-		item.src = "data:image/png;base64," + thumb.Data;
+		item.src = thumbnailSrc(thumb.Data);
 		popup.classList.add("on");
 	}).catch(logError);
 	let rect = recentPath.getBoundingClientRect();
@@ -791,7 +801,7 @@ function redrawCurrentEntry(app: any) {
 	ent.dataset.path = app.Path;
 	let entryThumbnail = querySelector("#currentEntryThumbnail") as HTMLImageElement;
 	App.GetThumbnail(app.Path).then(function(thumb) {
-		entryThumbnail.src = "data:image/png;base64," + thumb.Data;
+		entryThumbnail.src = thumbnailSrc(thumb.Data);
 	}).catch(logError);
 }
 
@@ -820,7 +830,7 @@ function redrawEntryList(app: any) {
 			scene.append(thumbEl);
 			App.GetThumbnail(app.Path).then(function(thumb) {
 				let thumbEl = scene.querySelector(".thumbnail") as HTMLImageElement;
-				thumbEl.src = "data:image/png;base64," + thumb.Data;
+				thumbEl.src = thumbnailSrc(thumb.Data);
 			}).catch(logError);
 			let expander = document.createElement("div");
 			expander.classList.add("sceneListExpander");
@@ -854,7 +864,7 @@ function redrawEntryList(app: any) {
 			div.append(thumbEl);
 			App.GetThumbnail(ent.Path).then(function(thumb) {
 				let thumbEl = div.querySelector(".thumbnail") as HTMLImageElement;
-				thumbEl.src = "data:image/png;base64," + thumb.Data;
+				thumbEl.src = thumbnailSrc(thumb.Data);
 			}).catch(logError);
 			div.innerHTML += ent.Name;
 			div.dataset.path = ent.Path;
