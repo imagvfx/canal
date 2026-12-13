@@ -160,6 +160,10 @@ body {
     transition: opacity 0.3s, visibility 0.3s;
 }
 
+#thumbnailPopup img {
+    object-fit: contain;
+}
+
 #thumbnailPopup.on {
     opacity: 1;
     visibility: visible;
@@ -422,6 +426,7 @@ body {
 #currentEntryThumbnail {
     width: 128px;
     height: 72px;
+    object-fit: contain;
     border-radius: 3px;
     border: 1px solid #ccc;
 }
@@ -592,6 +597,7 @@ body {
 .thumbnail {
     width: 64px;
     height: 36px;
+    object-fit: contain;
     border-radius: 2px;
     margin-right: 0.5rem;
 }
