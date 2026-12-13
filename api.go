@@ -97,11 +97,7 @@ func getThumbnail(host, session, path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// forge.Thumbnail of the pinned forge module has no Tiny.
-	var thumb struct {
-		Data []byte
-		Tiny []byte
-	}
+	var thumb forge.Thumbnail
 	err = decodeAPIResponse(resp, &thumb)
 	if err != nil {
 		return nil, err
