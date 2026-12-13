@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"math/big"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,7 +46,7 @@ type App struct {
 	cachedEnvs    map[string][]string
 	globalLock    sync.Mutex
 	global        map[string]map[string]*forge.Global
-	thumbnail     map[string]*forge.Thumbnail
+	thumbnail     map[string]string
 	thumbnailLock sync.Mutex
 	history       []string
 	historyIdx    int
@@ -58,7 +60,7 @@ func NewApp(cfg *Config) *App {
 	for _, pg := range cfg.Programs {
 		program[pg.Name] = pg
 	}
-	thumbnail := make(map[string]*forge.Thumbnail)
+	thumbnail := make(map[string]string)
 	return &App{
 		config:    cfg,
 		host:      cfg.Host,
@@ -147,24 +149,26 @@ func (a *App) GetEntry(path string) (*forge.Entry, error) {
 	return ent, nil
 }
 
-func (a *App) GetThumbnail(path string) (*forge.Thumbnail, error) {
+// GetThumbnail returns a data url of the thumbnail of an entry, or of its
+// closest parent that has one.
+func (a *App) GetThumbnail(path string) (string, error) {
 	a.thumbnailLock.Lock()
 	defer a.thumbnailLock.Unlock()
 	thumb := a.thumbnail[path]
-	if thumb != nil {
+	if thumb != "" {
 		return thumb, nil
 	}
 	var thumbEnt *forge.Entry
 	ent, err := a.GetEntry(path)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if ent.HasThumbnail {
 		thumbEnt = ent
 	} else {
 		parents, err := a.ParentEntries(path)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		for i := len(parents) - 1; i >= 0; i-- {
 			ent = parents[i]
@@ -175,16 +179,17 @@ func (a *App) GetThumbnail(path string) (*forge.Thumbnail, error) {
 		}
 	}
 	if thumbEnt == nil {
-		return nil, fmt.Errorf("couldn't find thumbnail: %v", path)
+		return "", fmt.Errorf("couldn't find thumbnail: %v", path)
 	}
 	thumb = a.thumbnail[thumbEnt.Path]
-	if thumb != nil {
+	if thumb != "" {
 		return thumb, nil
 	}
-	thumb, err = getThumbnail(a.host, a.session, thumbEnt.Path)
+	data, err := getThumbnail(a.host, a.session, thumbEnt.Path)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
+	thumb = "data:" + http.DetectContentType(data) + ";base64," + base64.StdEncoding.EncodeToString(data)
 	a.thumbnail[thumbEnt.Path] = thumb
 	a.thumbnail[path] = thumb
 	return thumb, nil

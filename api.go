@@ -84,7 +84,9 @@ func getEntry(host, session, path string) (*forge.Entry, error) {
 	return ent, err
 }
 
-func getThumbnail(host, session, path string) (*forge.Thumbnail, error) {
+// getThumbnail gets the image to show as the thumbnail of an entry.
+// It is the small jpeg when forge has one, and the full thumbnail otherwise.
+func getThumbnail(host, session, path string) ([]byte, error) {
 	if session == "" {
 		return nil, fmt.Errorf("login please")
 	}
@@ -95,12 +97,19 @@ func getThumbnail(host, session, path string) (*forge.Thumbnail, error) {
 	if err != nil {
 		return nil, err
 	}
-	var thumb *forge.Thumbnail
+	// forge.Thumbnail of the pinned forge module has no Tiny.
+	var thumb struct {
+		Data []byte
+		Tiny []byte
+	}
 	err = decodeAPIResponse(resp, &thumb)
 	if err != nil {
 		return nil, err
 	}
-	return thumb, err
+	if len(thumb.Tiny) != 0 {
+		return thumb.Tiny, nil
+	}
+	return thumb.Data, nil
 }
 
 func getBaseEntryTypes(host, session string) ([]string, error) {
