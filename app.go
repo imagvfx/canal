@@ -104,18 +104,20 @@ func (a *App) ReloadBase(force bool) error {
 		return nil
 	}
 	a.state.Host = a.host
-	a.state.User, err = getSessionUser(a.host, a.session)
-	if err != nil {
-		// may be the session is expired, remove the session then try again.
-		err := a.removeSession()
-		if err != nil {
-			return err
-		}
+	if a.state.User == nil {
 		a.state.User, err = getSessionUser(a.host, a.session)
 		if err != nil {
-			return err
+			// may be the session is expired, remove the session then try again.
+			err := a.removeSession()
+			if err != nil {
+				return err
+			}
+			a.state.User, err = getSessionUser(a.host, a.session)
+			if err != nil {
+				return err
+			}
+			return fmt.Errorf("session user: %v", err)
 		}
-		return fmt.Errorf("session user: %v", err)
 	}
 	progs := make([]string, 0, len(a.program))
 	for _, p := range a.program {
@@ -123,21 +125,40 @@ func (a *App) ReloadBase(force bool) error {
 	}
 	sort.Strings(progs)
 	a.state.Programs = progs
-	err = a.ReloadGlobals()
-	if err != nil {
-		return fmt.Errorf("globals: %v", err)
+	var globalsErr error
+	var settingErr error
+	var dataErr error
+	var assignedErr error
+	var wg sync.WaitGroup
+	wg.Add(4)
+	go func() {
+		defer wg.Done()
+		globalsErr = a.ReloadGlobals()
+	}()
+	go func() {
+		defer wg.Done()
+		settingErr = a.ReloadUserSetting()
+	}()
+	go func() {
+		defer wg.Done()
+		dataErr = a.ReloadUserData()
+	}()
+	go func() {
+		defer wg.Done()
+		assignedErr = a.ReloadAssigned()
+	}()
+	wg.Wait()
+	if globalsErr != nil {
+		return fmt.Errorf("globals: %v", globalsErr)
 	}
-	err = a.ReloadUserSetting()
-	if err != nil {
-		return fmt.Errorf("user setting: %v", err)
+	if settingErr != nil {
+		return fmt.Errorf("user setting: %v", settingErr)
 	}
-	err = a.ReloadUserData()
-	if err != nil {
-		return fmt.Errorf("user data: %v", err)
+	if dataErr != nil {
+		return fmt.Errorf("user data: %v", dataErr)
 	}
-	err = a.ReloadAssigned()
-	if err != nil {
-		return fmt.Errorf("search assigned: %v", err)
+	if assignedErr != nil {
+		return fmt.Errorf("search assigned: %v", assignedErr)
 	}
 	a.state.baseLoaded = true
 	return nil
@@ -242,25 +263,39 @@ func (a *App) GetThumbnail(path string) (string, error) {
 	return thumb, nil
 }
 
+// ReloadGlobals loads global settings for all base entry types in parallel.
 func (a *App) ReloadGlobals() error {
 	types, err := getBaseEntryTypes(a.host, a.session)
 	if err != nil {
 		return fmt.Errorf("get entry types: %v", err)
 	}
-	a.globalLock.Lock()
-	defer a.globalLock.Unlock()
-	a.global = make(map[string]map[string]*forge.Global)
-	for _, t := range types {
-		globals, err := getGlobals(a.host, a.session, t)
-		if err != nil {
-			return fmt.Errorf("get globals: %v", err)
+	results := make([][]*forge.Global, len(types))
+	errs := make([]error, len(types))
+	var wg sync.WaitGroup
+	for i, t := range types {
+		wg.Add(1)
+		go func(idx int, typ string) {
+			defer wg.Done()
+			results[idx], errs[idx] = getGlobals(a.host, a.session, typ)
+		}(i, t)
+	}
+	wg.Wait()
+	for _, e := range errs {
+		if e != nil {
+			return fmt.Errorf("get globals: %v", e)
 		}
-		global := make(map[string]*forge.Global)
-		for _, g := range globals {
+	}
+	globalMap := make(map[string]map[string]*forge.Global, len(types))
+	for i, t := range types {
+		global := make(map[string]*forge.Global, len(results[i]))
+		for _, g := range results[i] {
 			global[g.Name] = g
 		}
-		a.global[t] = global
+		globalMap[t] = global
 	}
+	a.globalLock.Lock()
+	a.global = globalMap
+	a.globalLock.Unlock()
 	return nil
 }
 
@@ -690,6 +725,7 @@ func (a *App) afterLogin() error {
 		return fmt.Errorf("ensure user data section: %v", err)
 	}
 	a.state = a.newState()
+	a.state.User = user
 	err = a.ReloadBase(true)
 	if err != nil {
 		return fmt.Errorf("reload base: %v", err)
