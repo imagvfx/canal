@@ -151,49 +151,93 @@ func (a *App) GetEntry(path string) (*forge.Entry, error) {
 	return ent, nil
 }
 
+// findThumbPath returns the thumbnail owner path for path from loaded state.
+// The second return value is false when path is not present in loaded state.
+func (a *App) findThumbPath(path string) (string, bool) {
+	curEntry := a.state.Entry
+	curEntries := a.state.Entries
+	curParents := a.state.ParentEntries
+	if curEntry != nil && curEntry.Path == path {
+		if curEntry.HasThumbnail {
+			return curEntry.Path, true
+		}
+		for i := len(curParents) - 1; i >= 0; i-- {
+			if curParents[i].HasThumbnail {
+				return curParents[i].Path, true
+			}
+		}
+		return "", true
+	}
+	for _, e := range curEntries {
+		if e.Path != path {
+			continue
+		}
+		if e.HasThumbnail {
+			return e.Path, true
+		}
+		if curEntry != nil && curEntry.HasThumbnail {
+			return curEntry.Path, true
+		}
+		for i := len(curParents) - 1; i >= 0; i-- {
+			if curParents[i].HasThumbnail {
+				return curParents[i].Path, true
+			}
+		}
+		return "", true
+	}
+	return "", false
+}
+
 // GetThumbnail returns a data url of the thumbnail of an entry, or of its
 // closest parent that has one.
 func (a *App) GetThumbnail(path string) (string, error) {
 	a.thumbnailLock.Lock()
-	defer a.thumbnailLock.Unlock()
 	thumb := a.thumbnail[path]
+	a.thumbnailLock.Unlock()
 	if thumb != "" {
 		return thumb, nil
 	}
-	var thumbEnt *forge.Entry
-	ent, err := a.GetEntry(path)
-	if err != nil {
-		return "", err
-	}
-	if ent.HasThumbnail {
-		thumbEnt = ent
-	} else {
-		parents, err := a.ParentEntries(path)
+	thumbPath, ok := a.findThumbPath(path)
+	if !ok {
+		ent, err := a.GetEntry(path)
 		if err != nil {
 			return "", err
 		}
-		for i := len(parents) - 1; i >= 0; i-- {
-			ent = parents[i]
-			if ent.HasThumbnail {
-				thumbEnt = ent
-				break
+		if ent.HasThumbnail {
+			thumbPath = ent.Path
+		} else {
+			parents, err := a.ParentEntries(path)
+			if err != nil {
+				return "", err
+			}
+			for i := len(parents) - 1; i >= 0; i-- {
+				if parents[i].HasThumbnail {
+					thumbPath = parents[i].Path
+					break
+				}
 			}
 		}
 	}
-	if thumbEnt == nil {
+	if thumbPath == "" {
 		return "", fmt.Errorf("couldn't find thumbnail: %v", path)
 	}
-	thumb = a.thumbnail[thumbEnt.Path]
+	a.thumbnailLock.Lock()
+	thumb = a.thumbnail[thumbPath]
 	if thumb != "" {
+		a.thumbnail[path] = thumb
+		a.thumbnailLock.Unlock()
 		return thumb, nil
 	}
-	data, err := getThumbnail(a.host, a.session, thumbEnt.Path)
+	a.thumbnailLock.Unlock()
+	data, err := getThumbnail(a.host, a.session, thumbPath)
 	if err != nil {
 		return "", err
 	}
 	thumb = "data:" + http.DetectContentType(data) + ";base64," + base64.StdEncoding.EncodeToString(data)
-	a.thumbnail[thumbEnt.Path] = thumb
+	a.thumbnailLock.Lock()
+	a.thumbnail[thumbPath] = thumb
 	a.thumbnail[path] = thumb
+	a.thumbnailLock.Unlock()
 	return thumb, nil
 }
 
