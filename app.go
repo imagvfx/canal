@@ -51,6 +51,7 @@ type App struct {
 	history       []string
 	historyIdx    int
 	assigned      []*forge.Entry
+	loadedEntries []*forge.Entry
 	entrySorters  map[string]Sorter
 }
 
@@ -153,7 +154,7 @@ func (a *App) GetEntry(path string) (*forge.Entry, error) {
 // The second return value is false when path is not present in loaded state.
 func (a *App) findThumbPath(path string) (string, bool) {
 	curEntry := a.state.Entry
-	curEntries := a.state.Entries
+	curEntries := a.loadedEntries
 	curParents := a.state.ParentEntries
 	if curEntry != nil && curEntry.Path == path {
 		if curEntry.HasThumbnail {
@@ -362,7 +363,7 @@ func (a *App) newState() *State {
 
 // findLoadedEntry returns an entry and its parents from current state when available.
 func (a *App) findLoadedEntry(pth string) (*forge.Entry, []*forge.Entry) {
-	for _, e := range a.state.Entries {
+	for _, e := range a.loadedEntries {
 		if e.Path == pth {
 			parents := make([]*forge.Entry, 0, len(a.state.ParentEntries)+1)
 			parents = append(parents, a.state.ParentEntries...)
@@ -775,7 +776,20 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 	if elements == nil {
 		elements = []*Elem{}
 	}
-	a.state.Entries = entries
+	a.loadedEntries = entries
+	slimEntries := make([]*forge.Entry, len(entries))
+	for i, e := range entries {
+		slimEntries[i] = &forge.Entry{
+			ID:           e.ID,
+			Path:         e.Path,
+			Type:         e.Type,
+			Archived:     e.Archived,
+			CreatedAt:    e.CreatedAt,
+			UpdatedAt:    e.UpdatedAt,
+			HasThumbnail: e.HasThumbnail,
+		}
+	}
+	a.state.Entries = slimEntries
 	a.state.Elements = elements
 	return nil
 }
