@@ -342,13 +342,19 @@ window.onchange = async function(ev) {
 	}
 }
 
+let currentApp: any = null;
+
 window.onkeydown = async function(ev) {
 	let target = (<HTMLElement> ev.target);
 	let newElementFieldInput = closest(target, ".newElementFieldInput");
 	if (!newElementFieldInput && (ev.code == "ArrowUp" || ev.code == "ArrowDown" || ev.code == "PageUp" || ev.code == "PageDown")) {
 		ev.preventDefault();
 	}
-	let app = await App.State();
+	let app = currentApp;
+	if (!app) {
+		app = await App.State();
+		currentApp = app;
+	}
 
 	// NOTE: metaKey is used instead of both ctrl or alt on mac
 	let ctrlLike = ev.ctrlKey || ev.metaKey;
@@ -763,6 +769,7 @@ function logError(err: any) {
 
 async function redrawAll(): Promise<void> {
 	let app = await App.State();
+	currentApp = app;
 	console.log(app);
 	try {
 		clearLog();
@@ -914,9 +921,9 @@ function redrawEntryList(app: any) {
 			expander.dataset.showing = "";
 			scene.append(expander);
 			if (e.Name == "") {
-				scene.innerHTML += "[main] (" + e.Program + ")";
+				scene.append(document.createTextNode("[main] (" + e.Program + ")"));
 			} else {
-				scene.innerHTML += e.Name + " (" + e.Program + ")";
+				scene.append(document.createTextNode(e.Name + " (" + e.Program + ")"));
 			}
 			for (let v of e.Versions) {
 				let scene = document.createElement("div");
@@ -939,7 +946,7 @@ function redrawEntryList(app: any) {
 			let thumbEl = document.createElement("img") as HTMLImageElement;
 			thumbEl.classList.add("thumbnail");
 			div.append(thumbEl);
-			div.innerHTML += ent.Name;
+			div.append(document.createTextNode(ent.Name));
 			div.dataset.path = ent.Path;
 			div.dataset.thumbPath = ent.Path;
 			div.onclick = async function() {
