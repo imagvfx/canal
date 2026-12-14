@@ -1539,6 +1539,7 @@ func (a *App) DirExists(dir string) (bool, error) {
 }
 
 // openPath opens a path which can be a file, directory, or url.
+// openPath opens path with the system default handler without waiting for it to exit.
 func openPath(path string) error {
 	var open []string
 	switch runtime.GOOS {
@@ -1551,10 +1552,13 @@ func openPath(path string) error {
 	default:
 		log.Fatalf("unsupported os: %s", runtime.GOOS)
 	}
-
 	cmd := exec.Command(open[0], open[1:]...)
-	_, err := cmd.CombinedOutput()
-	return err
+	err := cmd.Start()
+	if err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
 }
 
 // Open opens a directory or run a file.
