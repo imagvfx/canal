@@ -48,6 +48,8 @@ type App struct {
 	global        map[string]map[string]*forge.Global
 	thumbnail     map[string]string
 	thumbnailLock sync.Mutex
+	loginLock     sync.Mutex
+	loginCancel   context.CancelFunc
 	history       []string
 	historyIdx    int
 	assigned      []*forge.Entry
@@ -694,6 +696,14 @@ type SessionInfo struct {
 
 // Login waits to login and return the logged in user name.
 func (a *App) Login() (string, error) {
+	a.loginLock.Lock()
+	if a.loginCancel != nil {
+		a.loginCancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.loginCancel = cancel
+	a.loginLock.Unlock()
+	defer cancel()
 	key, err := GenerateRandomString(64)
 	if err != nil {
 		return "", err
@@ -702,7 +712,7 @@ func (a *App) Login() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("open login page: %v", err)
 	}
-	err = a.WaitLogin(key)
+	err = a.waitLogin(ctx, key)
 	if err != nil {
 		return "", fmt.Errorf("wait login: %v", err)
 	}
@@ -837,7 +847,12 @@ func (a *App) OpenLoginPage(key string) error {
 
 // WaitLogin waits until the user log in.
 func (a *App) WaitLogin(key string) error {
-	info, err := appLogin(a.host, key)
+	return a.waitLogin(context.Background(), key)
+}
+
+// waitLogin waits for appLogin to finish until ctx is canceled.
+func (a *App) waitLogin(ctx context.Context, key string) error {
+	info, err := appLogin(ctx, a.host, key)
 	if err != nil {
 		return err
 	}

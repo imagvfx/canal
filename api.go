@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/imagvfx/forge"
 )
@@ -33,10 +35,15 @@ func decodeAPIResponse(resp *http.Response, dest interface{}) error {
 	return nil
 }
 
-func appLogin(host, key string) (SessionInfo, error) {
-	resp, err := http.PostForm("https://"+host+"/api/app-login", url.Values{
-		"key": {key},
-	})
+// appLogin waits for the browser login matching key to complete.
+func appLogin(ctx context.Context, host, key string) (SessionInfo, error) {
+	form := url.Values{"key": {key}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+host+"/api/app-login", strings.NewReader(form.Encode()))
+	if err != nil {
+		return SessionInfo{}, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return SessionInfo{}, err
 	}

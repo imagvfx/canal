@@ -62,16 +62,13 @@ window.onclick = async function(ev) {
 	let loginButton = closest(target, "#loginButton");
 	if (loginButton) {
 		try {
+			log("waiting for login...");
 			await App.Login();
-			let app = await App.State();
-			let path = "/";
-			if (app.RecentPaths.length != 0) {
-				path = app.RecentPaths[0]
-			}
-			await App.GoTo(path);
-			redrawAll();
+			await redrawAll();
 		} catch (err: any) {
-			logError(err);
+			if (!String(err).includes("context canceled")) {
+				logError(err);
+			}
 		}
 	}
 	let logoutButton = closest(target, "#logoutButton");
