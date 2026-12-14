@@ -50,6 +50,8 @@ type App struct {
 	global        map[string]map[string]*forge.Global
 	thumbnail     map[string]string
 	thumbnailLock sync.Mutex
+	loginLock     sync.Mutex
+	loginCancel   context.CancelFunc
 	history       []string
 	historyIdx    int
 	assigned      []*forge.Entry
@@ -696,7 +698,15 @@ type SessionInfo struct {
 
 // Login opens the forge login page and returns the user name once logged in.
 func (a *App) Login() (string, error) {
-	info, err := loopbackLogin(a.host)
+	a.loginLock.Lock()
+	if a.loginCancel != nil {
+		a.loginCancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.loginCancel = cancel
+	a.loginLock.Unlock()
+	defer cancel()
+	info, err := loopbackLogin(ctx, a.host)
 	if err != nil {
 		return "", fmt.Errorf("login: %v", err)
 	}
@@ -828,8 +838,8 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 
 // loopbackLogin opens the forge login page with a loopback port and a random
 // state, and waits until forge posts the session to that port.
-// It gives up after 5 minutes.
-func loopbackLogin(host string) (SessionInfo, error) {
+// It gives up after 5 minutes, or when ctx is canceled.
+func loopbackLogin(ctx context.Context, host string) (SessionInfo, error) {
 	state, err := GenerateRandomString(64)
 	if err != nil {
 		return SessionInfo{}, err
@@ -874,6 +884,8 @@ func loopbackLogin(host string) (SessionInfo, error) {
 	select {
 	case info := <-got:
 		return info, nil
+	case <-ctx.Done():
+		return SessionInfo{}, ctx.Err()
 	case <-time.After(5 * time.Minute):
 		return SessionInfo{}, fmt.Errorf("timed out")
 	}
