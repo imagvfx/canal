@@ -316,6 +316,28 @@ func (a *App) newState() *State {
 	}
 }
 
+// findLoadedEntry returns an entry and its parents from current state when available.
+func (a *App) findLoadedEntry(pth string) (*forge.Entry, []*forge.Entry) {
+	for _, e := range a.state.Entries {
+		if e.Path == pth {
+			parents := make([]*forge.Entry, 0, len(a.state.ParentEntries)+1)
+			parents = append(parents, a.state.ParentEntries...)
+			if a.state.Entry != nil {
+				parents = append(parents, a.state.Entry)
+			}
+			return e, parents
+		}
+	}
+	for i, e := range a.state.ParentEntries {
+		if e.Path == pth {
+			parents := make([]*forge.Entry, i)
+			copy(parents, a.state.ParentEntries[:i])
+			return e, parents
+		}
+	}
+	return nil, nil
+}
+
 // GoTo goes to a path.
 func (a *App) GoTo(pth string) error {
 	if pth == "" {
@@ -327,9 +349,13 @@ func (a *App) GoTo(pth string) error {
 	if pth == a.state.Path {
 		return nil
 	}
-	entry, err := a.GetEntry(pth)
-	if err != nil {
-		return err
+	entry, parents := a.findLoadedEntry(pth)
+	if entry == nil {
+		var err error
+		entry, err = a.GetEntry(pth)
+		if err != nil {
+			return err
+		}
 	}
 	if len(a.history) > a.historyIdx+1 {
 		a.history = a.history[:a.historyIdx+1]
@@ -340,7 +366,7 @@ func (a *App) GoTo(pth string) error {
 	a.cacheLock.Lock()
 	a.cachedEnvs = make(map[string][]string)
 	a.cacheLock.Unlock()
-	err = a.loadEntry(entry)
+	err := a.loadEntry(entry, parents)
 	if err != nil {
 		return err
 	}
@@ -357,13 +383,17 @@ func (a *App) GoBack() error {
 		return fmt.Errorf("no previous entry")
 	}
 	pth := a.history[a.historyIdx-1]
-	entry, err := a.GetEntry(pth)
-	if err != nil {
-		return err
+	entry, parents := a.findLoadedEntry(pth)
+	if entry == nil {
+		var err error
+		entry, err = a.GetEntry(pth)
+		if err != nil {
+			return err
+		}
 	}
 	a.historyIdx--
 	a.state.Path = pth
-	err = a.loadEntry(entry)
+	err := a.loadEntry(entry, parents)
 	if err != nil {
 		return err
 	}
@@ -380,13 +410,17 @@ func (a *App) GoForward() error {
 		return fmt.Errorf("no next entry")
 	}
 	pth := a.history[a.historyIdx+1]
-	entry, err := a.GetEntry(pth)
-	if err != nil {
-		return err
+	entry, parents := a.findLoadedEntry(pth)
+	if entry == nil {
+		var err error
+		entry, err = a.GetEntry(pth)
+		if err != nil {
+			return err
+		}
 	}
 	a.historyIdx++
 	a.state.Path = pth
-	err = a.loadEntry(entry)
+	err := a.loadEntry(entry, parents)
 	if err != nil {
 		return err
 	}
@@ -645,10 +679,12 @@ func (a *App) ReloadEntry() error {
 	if err != nil {
 		return err
 	}
-	return a.loadEntry(entry)
+	return a.loadEntry(entry, nil)
 }
 
-func (a *App) loadEntry(entry *forge.Entry) error {
+// loadEntry loads the parents and children of entry into state.
+// When parents is nil, it fetches parent entries in parallel with children.
+func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 	if entry == nil {
 		return fmt.Errorf("nil entry")
 	}
@@ -657,26 +693,46 @@ func (a *App) loadEntry(entry *forge.Entry) error {
 		return err
 	}
 	path := a.state.Path
+	atLeaf := entry.Type == a.config.LeafEntryType
 	a.state.Entry = entry
-	a.state.AtLeaf = false
-	if a.state.Entry.Type == a.config.LeafEntryType {
-		a.state.AtLeaf = true
+	a.state.AtLeaf = atLeaf
+	var parentErr error
+	var childErr error
+	var entries []*forge.Entry
+	var elements []*Elem
+	var wg sync.WaitGroup
+	if parents == nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			parents, parentErr = a.ParentEntries(path)
+		}()
 	}
-	a.state.ParentEntries, err = a.ParentEntries(path)
-	if err != nil {
-		return err
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if atLeaf {
+			elements, childErr = a.ListElements(path)
+			return
+		}
+		entries, childErr = a.ListEntries(path)
+	}()
+	wg.Wait()
+	if parentErr != nil {
+		return parentErr
 	}
-	a.state.Entries = []*forge.Entry{}
-	a.state.Elements = []*Elem{}
-	// we only can have either entries or elements by design.
-	if a.state.AtLeaf {
-		a.state.Elements, err = a.ListElements(path)
-	} else {
-		a.state.Entries, err = a.ListEntries(path)
+	if childErr != nil {
+		return childErr
 	}
-	if err != nil {
-		return err
+	a.state.ParentEntries = parents
+	if entries == nil {
+		entries = []*forge.Entry{}
 	}
+	if elements == nil {
+		elements = []*Elem{}
+	}
+	a.state.Entries = entries
+	a.state.Elements = elements
 	return nil
 }
 
