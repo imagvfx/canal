@@ -343,7 +343,9 @@ window.onchange = async function(ev) {
 }
 
 window.onkeydown = async function(ev) {
-	if (ev.code == "PageUp" || ev.code == "PageDown") {
+	let target = (<HTMLElement> ev.target);
+	let newElementFieldInput = closest(target, ".newElementFieldInput");
+	if (!newElementFieldInput && (ev.code == "ArrowUp" || ev.code == "ArrowDown" || ev.code == "PageUp" || ev.code == "PageDown")) {
 		ev.preventDefault();
 	}
 	let app = await App.State();
@@ -419,8 +421,6 @@ window.onkeydown = async function(ev) {
 		return;
 	}
 
-	let target = (<HTMLElement> ev.target);
-	let newElementFieldInput = closest(target, ".newElementFieldInput");
 	if (newElementFieldInput) {
 		let input = newElementFieldInput as HTMLInputElement;
 		let app = await App.State();
