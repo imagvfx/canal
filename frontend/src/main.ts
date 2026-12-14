@@ -879,9 +879,15 @@ function redrawCurrentEntry(app: any) {
 	}).catch(logError);
 }
 
+let thumbnailObserver: IntersectionObserver | null = null;
+
 function redrawEntryList(app: any) {
 	let entryList = querySelector("#entryList");
 	entryList.dataset.search = "";
+	if (thumbnailObserver) {
+		thumbnailObserver.disconnect();
+		thumbnailObserver = null;
+	}
 	let children = [];
 	if (app.User == "") {
 		entryList.replaceChildren();
@@ -898,14 +904,11 @@ function redrawEntryList(app: any) {
 			scene.dataset.elem = e.Name;
 			scene.dataset.prog = e.Program;
 			scene.dataset.ver = "";
+			scene.dataset.thumbPath = app.Path;
 			elem.append(scene);
 			let thumbEl = document.createElement("img") as HTMLImageElement;
 			thumbEl.classList.add("thumbnail");
 			scene.append(thumbEl);
-			App.GetThumbnail(app.Path).then(function(thumb) {
-				let thumbEl = scene.querySelector(".thumbnail") as HTMLImageElement;
-				thumbEl.src = thumb;
-			}).catch(logError);
 			let expander = document.createElement("div");
 			expander.classList.add("sceneListExpander");
 			expander.dataset.showing = "";
@@ -936,12 +939,9 @@ function redrawEntryList(app: any) {
 			let thumbEl = document.createElement("img") as HTMLImageElement;
 			thumbEl.classList.add("thumbnail");
 			div.append(thumbEl);
-			App.GetThumbnail(ent.Path).then(function(thumb) {
-				let thumbEl = div.querySelector(".thumbnail") as HTMLImageElement;
-				thumbEl.src = thumb;
-			}).catch(logError);
 			div.innerHTML += ent.Name;
 			div.dataset.path = ent.Path;
+			div.dataset.thumbPath = ent.Path;
 			div.onclick = async function() {
 				await onclickElement(div);
 				setSelected(false);
@@ -950,6 +950,35 @@ function redrawEntryList(app: any) {
 		}
 	}
 	entryList.replaceChildren(...children);
+	thumbnailObserver = new IntersectionObserver(function(entries, observer) {
+		for (let entry of entries) {
+			if (!entry.isIntersecting) {
+				continue;
+			}
+			let el = entry.target as HTMLElement;
+			observer.unobserve(el);
+			let path = el.dataset.thumbPath;
+			if (!path) {
+				continue;
+			}
+			App.GetThumbnail(path).then(function(thumb) {
+				if (!el.isConnected) {
+					return;
+				}
+				let thumbEl = el.querySelector(".thumbnail") as HTMLImageElement;
+				if (thumbEl) {
+					thumbEl.src = thumb;
+				}
+			}).catch(logError);
+		}
+	}, {
+		root: entryList,
+		rootMargin: "200px 0px",
+	});
+	let thumbItems = entryList.querySelectorAll(".item[data-thumb-path]");
+	for (let it of Array.from(thumbItems)) {
+		thumbnailObserver.observe(it);
+	}
 }
 
 function setSelected(fallbackSelection: boolean) {
