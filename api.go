@@ -17,6 +17,7 @@ type apiResponse struct {
 }
 
 func decodeAPIResponse(resp *http.Response, dest interface{}) error {
+	defer resp.Body.Close()
 	r := apiResponse{Msg: dest}
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
