@@ -343,6 +343,9 @@ window.onchange = async function(ev) {
 }
 
 window.onkeydown = async function(ev) {
+	if (ev.code == "PageUp" || ev.code == "PageDown") {
+		ev.preventDefault();
+	}
 	let app = await App.State();
 
 	// NOTE: metaKey is used instead of both ctrl or alt on mac
@@ -503,6 +506,12 @@ window.onkeydown = async function(ev) {
 			entryList.dataset.oldPath = itemPath;
 		}
 		return;
+	} else if (ev.code == "PageUp") {
+		moveSelectionByPage(-1, app);
+		return;
+	} else if (ev.code == "PageDown") {
+		moveSelectionByPage(1, app);
+		return;
 	} else if (ev.code == "ArrowLeft") {
 		let entryList = document.querySelector("#entryList") as HTMLElement;
 		entryList.dataset.search  = "";
@@ -633,6 +642,81 @@ window.onkeydown = async function(ev) {
 				log("clear search");
 			}
 		}
+	}
+}
+
+function moveSelectionByPage(dir: 1 | -1, app: any) {
+	let entryList = document.querySelector("#entryList") as HTMLElement;
+	entryList.dataset.oldPath = "";
+	let items = entryList.querySelectorAll(".item:not(.hidden)") as NodeListOf<HTMLElement>;
+	if (items.length == 0) {
+		return;
+	}
+	let idx = -1;
+	for (let i = 0; i < items.length; i++) {
+		if (items[i].classList.contains("selected")) {
+			idx = i;
+			break;
+		}
+	}
+	let listRect = entryList.getBoundingClientRect();
+	let findFirstVisible = function(): number {
+		for (let i = 0; i < items.length; i++) {
+			let r = items[i].getBoundingClientRect();
+			if (r.top >= listRect.top - 1 && r.bottom <= listRect.bottom + 1) {
+				return i;
+			}
+		}
+		return -1;
+	};
+	let findLastVisible = function(): number {
+		for (let i = items.length - 1; i >= 0; i--) {
+			let r = items[i].getBoundingClientRect();
+			if (r.top >= listRect.top - 1 && r.bottom <= listRect.bottom + 1) {
+				return i;
+			}
+		}
+		return -1;
+	};
+	let nextIdx = 0;
+	if (dir > 0) {
+		let lastVisible = findLastVisible();
+		if (idx == -1) {
+			nextIdx = lastVisible != -1 ? lastVisible : 0;
+		} else if (lastVisible > idx) {
+			nextIdx = lastVisible;
+		} else if (idx < items.length - 1) {
+			let nextTop = items[idx + 1].getBoundingClientRect().top;
+			entryList.scrollTop += nextTop - listRect.top;
+			lastVisible = findLastVisible();
+			nextIdx = Math.max(idx + 1, lastVisible);
+		} else {
+			nextIdx = items.length - 1;
+		}
+	} else {
+		let firstVisible = findFirstVisible();
+		if (idx == -1) {
+			nextIdx = firstVisible != -1 ? firstVisible : items.length - 1;
+		} else if (firstVisible != -1 && firstVisible < idx) {
+			nextIdx = firstVisible;
+		} else if (idx > 0) {
+			let prevBottom = items[idx - 1].getBoundingClientRect().bottom;
+			entryList.scrollTop -= listRect.bottom - prevBottom;
+			firstVisible = findFirstVisible();
+			nextIdx = firstVisible != -1 ? Math.min(idx - 1, firstVisible) : idx - 1;
+		} else {
+			nextIdx = 0;
+		}
+	}
+	if (idx != -1) {
+		items[idx].classList.remove("selected");
+	}
+	let nextSel = items[nextIdx];
+	nextSel.classList.add("selected");
+	nextSel.scrollIntoView({block: "nearest"});
+	if (!app.AtLeaf) {
+		let itemPath = nextSel.dataset.path as string;
+		entryList.dataset.oldPath = itemPath;
 	}
 }
 
