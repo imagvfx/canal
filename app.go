@@ -1387,6 +1387,11 @@ func (a *App) OpenScene(path, elem, ver, prog string) error {
 	if err != nil {
 		fmt.Println(err)
 	}
+	if err == nil {
+		// Reap the child when it exits.
+		// Otherwise it stays as a zombie until canal quits.
+		go cmd.Wait()
+	}
 	err = a.addRecentPath(path)
 	if err != nil {
 		return err
