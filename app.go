@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"math/big"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -19,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/imagvfx/forge"
 	wails "github.com/wailsapp/wails/v2/pkg/runtime"
@@ -578,20 +580,14 @@ type SessionInfo struct {
 	Session string
 }
 
-// Login waits to login and return the logged in user name.
+// Login opens the forge login page and returns the user name once logged in.
 func (a *App) Login() (string, error) {
-	key, err := GenerateRandomString(64)
+	info, err := loopbackLogin(a.host)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("login: %v", err)
 	}
-	err = a.OpenLoginPage(key)
-	if err != nil {
-		return "", fmt.Errorf("open login page: %v", err)
-	}
-	err = a.WaitLogin(key)
-	if err != nil {
-		return "", fmt.Errorf("wait login: %v", err)
-	}
+	a.user = info.User
+	a.session = info.Session
 	err = a.writeSession()
 	if err != nil {
 		return "", fmt.Errorf("write session: %v", err)
@@ -680,20 +676,57 @@ func (a *App) loadEntry(entry *forge.Entry) error {
 	return nil
 }
 
-// OpenLoginPage shows login page to user.
-func (a *App) OpenLoginPage(key string) error {
-	return openPath("https://" + a.host + "/login?app_session_key=" + key)
-}
-
-// WaitLogin waits until the user log in.
-func (a *App) WaitLogin(key string) error {
-	info, err := appLogin(a.host, key)
+// loopbackLogin opens the forge login page with a loopback port and a random
+// state, and waits until forge posts the session to that port.
+// It gives up after 5 minutes.
+func loopbackLogin(host string) (SessionInfo, error) {
+	state, err := GenerateRandomString(64)
 	if err != nil {
-		return err
+		return SessionInfo{}, err
 	}
-	a.user = info.User
-	a.session = info.Session
-	return nil
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return SessionInfo{}, err
+	}
+	got := make(chan SessionInfo, 1)
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/login" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if r.FormValue("state") != state {
+			http.Error(w, "state mismatch", http.StatusBadRequest)
+			return
+		}
+		info := SessionInfo{User: r.FormValue("user"), Session: r.FormValue("session")}
+		select {
+		case got <- info:
+		default:
+		}
+		http.Redirect(w, r, "https://"+host+"/app-login-completed", http.StatusSeeOther)
+	})}
+	go srv.Serve(ln)
+	defer func() {
+		// Let the redirect reach the browser before closing.
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		srv.Shutdown(ctx)
+	}()
+	port := ln.Addr().(*net.TCPAddr).Port
+	err = openPath("https://" + host + "/login?app_port=" + strconv.Itoa(port) + "&app_state=" + state)
+	if err != nil {
+		return SessionInfo{}, fmt.Errorf("open login page: %v", err)
+	}
+	select {
+	case info := <-got:
+		return info, nil
+	case <-time.After(5 * time.Minute):
+		return SessionInfo{}, fmt.Errorf("timed out")
+	}
 }
 
 // readSession reads session from a config file.

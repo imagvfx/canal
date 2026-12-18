@@ -32,21 +32,6 @@ func decodeAPIResponse(resp *http.Response, dest interface{}) error {
 	return nil
 }
 
-func appLogin(host, key string) (SessionInfo, error) {
-	resp, err := http.PostForm("https://"+host+"/api/app-login", url.Values{
-		"key": {key},
-	})
-	if err != nil {
-		return SessionInfo{}, err
-	}
-	var info SessionInfo
-	err = decodeAPIResponse(resp, &info)
-	if err != nil {
-		return SessionInfo{}, err
-	}
-	return info, nil
-}
-
 func getSessionUser(host, session string) (*forge.User, error) {
 	if session == "" {
 		return nil, fmt.Errorf("login please")
