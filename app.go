@@ -1060,6 +1060,13 @@ func (a *App) ReloadUserSetting() error {
 	if err != nil {
 		return err
 	}
+	if setting.ProgramsInUse == nil {
+		// The host leaves these nil for a user without any setting.
+		setting.ProgramsInUse = make([]string, 0)
+	}
+	if setting.RecentPaths == nil {
+		setting.RecentPaths = make([]string, 0)
+	}
 	a.state.LegacyPrograms = a.legacyPrograms(setting.ProgramsInUse)
 	a.state.ProgramsInUse = setting.ProgramsInUse
 	a.state.RecentPaths = setting.RecentPaths
