@@ -613,8 +613,8 @@ body {
 }
 
 #currentEntryThumbnail {
-    width: 128px;
-    height: 72px;
+    width: 192px;
+    height: 108px;
     object-fit: contain;
     border-radius: 3px;
     border: 1px solid #ccc;
