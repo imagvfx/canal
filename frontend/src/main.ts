@@ -1064,6 +1064,7 @@ function redrawEntryList(app: any) {
 			children.push(elem);
 		}
 	} else {
+		let prefix = app.Path == "/" ? "/" : app.Path + "/";
 		for (let ent of app.Entries) {
 			let div = document.createElement("div") as HTMLElement;
 			div.classList.add("entry");
@@ -1072,9 +1073,12 @@ function redrawEntryList(app: any) {
 			thumbEl.classList.add("thumbnail");
 			div.append(thumbEl);
 			let label = ent.Name;
-			if (app.Options.AssignedOnly && app.Path == "/") {
-				// tasks can be at any depth, show where they are.
-				label = ent.Path.slice(1);
+			if (app.Options.AssignedOnly) {
+				if (ent.Path.startsWith(prefix)) {
+					label = ent.Path.slice(prefix.length);
+				} else {
+					label = ent.Path.slice(1);
+				}
 				let elems = app.TaskElements[ent.Path];
 				if (elems) {
 					label += "/" + elems.join(",");
