@@ -603,7 +603,7 @@ window.onkeydown = async function(ev) {
 		idx -= 1;
 		let sel = items[idx];
 		sel.classList.add("selected");
-		sel.scrollIntoView({block: "nearest"});
+		showInEntryList(sel, "nearest");
 		if (!app.AtLeaf) {
 			let itemPath = sel.dataset.path as string;
 			entryList.dataset.oldPath = itemPath;
@@ -635,7 +635,7 @@ window.onkeydown = async function(ev) {
 		}
 		let sel = items[idx];
 		sel.classList.add("selected");
-		sel.scrollIntoView({block: "nearest"});
+		showInEntryList(sel, "nearest");
 		if (!app.AtLeaf) {
 			let itemPath = sel.dataset.path as string;
 			entryList.dataset.oldPath = itemPath;
@@ -777,7 +777,7 @@ window.onkeydown = async function(ev) {
 			}
 			sel = document.querySelector(".item.selected") as HTMLElement;
 			if (sel) {
-				sel.scrollIntoView();
+				showInEntryList(sel, "start");
 			}
 			if (search != "") {
 				log("searching: " + search);
@@ -856,7 +856,7 @@ function moveSelectionByPage(dir: 1 | -1, app: any) {
 	}
 	let nextSel = items[nextIdx];
 	nextSel.classList.add("selected");
-	nextSel.scrollIntoView({block: "nearest"});
+	showInEntryList(nextSel, "nearest");
 	if (!app.AtLeaf) {
 		let itemPath = nextSel.dataset.path as string;
 		entryList.dataset.oldPath = itemPath;
@@ -1226,6 +1226,24 @@ function redrawEntryList(app: any) {
 	}
 }
 
+// showInEntryList scrolls only the entry list to show the item.
+// scrollIntoView would also scroll the page, which moves the whole app.
+// With "start" the item goes to the top, with "nearest" the list moves the least to show it.
+function showInEntryList(item: Element, block: "start" | "nearest") {
+	let list = document.querySelector("#entryList") as HTMLElement;
+	let listTop = list.getBoundingClientRect().top + list.clientTop;
+	let rect = item.getBoundingClientRect();
+	let above = rect.top - listTop;
+	let below = rect.bottom - (listTop + list.clientHeight);
+	if (block == "start" || above < 0) {
+		list.scrollTop += above;
+		return;
+	}
+	if (below > 0) {
+		list.scrollTop += below;
+	}
+}
+
 function setSelected(fallbackSelection: boolean) {
 	let entryList = document.querySelector("#entryList") as HTMLElement;
 	let firstItem = entryList.querySelector(".item:not(.hidden)") as HTMLElement;
@@ -1263,10 +1281,10 @@ function setSelected(fallbackSelection: boolean) {
 	}
 	if (sel) {
 		sel.classList.add("selected");
-		sel.scrollIntoView();
+		showInEntryList(sel, "start");
 		// show 1 + 1/2 items above selected item, if possible.
 		entryList.scrollTop -= 70;
-		sel.scrollIntoView({block: "nearest"});
+		showInEntryList(sel, "nearest");
 	}
 }
 
@@ -1298,7 +1316,7 @@ function selectElement(elems: string[]) {
 			sel.classList.remove("selected");
 		}
 		scene.classList.add("selected");
-		scene.scrollIntoView({block: "nearest"});
+		showInEntryList(scene, "nearest");
 		return;
 	}
 }
