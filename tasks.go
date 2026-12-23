@@ -127,6 +127,15 @@ func (a *App) taskEntriesAt(path string) ([]*forge.Entry, error) {
 	return tasksUnder(path, a.tasks), nil
 }
 
+// EntriesAt returns the entries a folder at path lists.
+// They are the tasks while my tasks is on, and the children of path otherwise.
+func (a *App) EntriesAt(path string) ([]*forge.Entry, error) {
+	if a.state.Options.AssignedOnly {
+		return a.taskEntriesAt(path)
+	}
+	return a.ListAllEntries(path)
+}
+
 // pathDepth returns the number of names in a path.
 //
 // Example:
