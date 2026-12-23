@@ -432,6 +432,11 @@ body {
     padding: 4px 6px;
 }
 
+#currentPath .trail {
+    /* the way back to where the view came up from. */
+    color: #555;
+}
+
 #urlLink {
     width: 1.4rem;
     height: 1.4rem;

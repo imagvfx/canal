@@ -610,6 +610,7 @@ window.onkeydown = async function(ev) {
 		showInEntryList(sel, "nearest");
 		if (!app.AtLeaf) {
 			rememberPath(sel.dataset.path as string);
+			redrawPathTrail();
 		}
 		return;
 	} else if (ev.code == "ArrowDown") {
@@ -639,6 +640,7 @@ window.onkeydown = async function(ev) {
 		showInEntryList(sel, "nearest");
 		if (!app.AtLeaf) {
 			rememberPath(sel.dataset.path as string);
+			redrawPathTrail();
 		}
 		return;
 	} else if (ev.code == "PageUp") {
@@ -774,6 +776,7 @@ window.onkeydown = async function(ev) {
 			if (sel) {
 				showInEntryList(sel, "start");
 			}
+			redrawPathTrail();
 			if (search != "") {
 				log("searching: " + search);
 			} else {
@@ -853,6 +856,7 @@ function moveSelectionByPage(dir: 1 | -1, app: any) {
 	showInEntryList(nextSel, "nearest");
 	if (!app.AtLeaf) {
 		rememberPath(nextSel.dataset.path as string);
+		redrawPathTrail();
 	}
 }
 
@@ -909,9 +913,10 @@ async function redrawAll(): Promise<void> {
 		redrawLoginArea(app);
 		redrawOptionBar(app);
 		redrawTaskStatusMenu(app).catch(logError);
-		setCurrentPath(app);
 		redrawCurrentEntry(app);
 		redrawEntryList(app);
+		// the address line shows where the selection of the list leads.
+		setCurrentPath(app);
 		redrawInfoArea(app).catch(logError);
 		redrawProgramsBar(app);
 		redrawRecentPaths(app);
@@ -1015,9 +1020,43 @@ async function redrawTaskStatusMenu(app: any) {
 	}
 }
 
+// leadPath returns the path the right key would follow from the selection.
+// It is the remembered path below the selected item, or below the current path when nothing is selected.
+// It is "" when the right key leads nowhere.
+function leadPath(app: any): string {
+	let entryList = document.querySelector("#entryList") as HTMLElement;
+	let sel = entryList.querySelector(".item.selected:not(.hidden)") as HTMLElement;
+	if (sel) {
+		if (!sel.dataset.path) {
+			// a scene.
+			return "";
+		}
+		return rememberedPath(sel.dataset.path);
+	}
+	let lead = rememberedPath(app.Path);
+	if (lead == app.Path) {
+		return "";
+	}
+	return lead;
+}
+
+// redrawPathTrail draws the address line again, after the selection changed.
+function redrawPathTrail() {
+	if (!currentApp) {
+		return;
+	}
+	setCurrentPath(currentApp);
+}
+
+// setCurrentPath draws the current path in the address line, as links to each part.
+// The path the right key would follow from the selection comes after it in a faint color.
 function setCurrentPath(app: any) {
 	let currentPath = querySelector("#currentPath");
 	let children = [];
+	let under = app.Path + "/";
+	if (app.Path == "/") {
+		under = "/";
+	}
 	let goto = ""
 	let toks = app.Path.split("/").slice(1);
 	let root = document.createElement("span");
@@ -1052,6 +1091,39 @@ function setCurrentPath(app: any) {
 				await redrawAll();
 			} catch (err: any) {
 				logError(err);
+			}
+			setSelected(false);
+		}
+		children.push(span)
+	}
+	let trailToks: string[] = [];
+	let lead = leadPath(app);
+	if (lead.startsWith(under)) {
+		trailToks = lead.slice(under.length).split("/");
+	}
+	let trailGoto = under.slice(0, -1);
+	for (let i = 0; i < trailToks.length; i++) {
+		let t = trailToks[i];
+		let gotoPath = trailGoto + "/" + t;
+		trailGoto = gotoPath;
+		if (app.Path != "/" || i != 0) {
+			// the root already ends with a slash.
+			let slash = document.createElement("span");
+			slash.innerText = "/"
+			slash.classList.add("link", "trail");
+			children.push(slash)
+		}
+		let span = document.createElement("span");
+		span.classList.add("link", "trail");
+		span.innerText = t
+		span.onclick = async function() {
+			try {
+				await App.GoTo(gotoPath);
+				await redrawAll();
+			} catch (err: any) {
+				// the path comes from memory, the entry might be gone.
+				logError(err);
+				return;
 			}
 			setSelected(false);
 		}
@@ -1310,6 +1382,7 @@ function setSelected(fallbackSelection: boolean) {
 		entryList.scrollTop -= 70;
 		showInEntryList(sel, "nearest");
 	}
+	redrawPathTrail();
 }
 
 async function onclickElement(div: HTMLElement, fallbackSelection: boolean) {
