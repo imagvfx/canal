@@ -82,6 +82,116 @@ body {
     opacity: 0.3;
 }
 
+#taskStatusMenu {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-left: 0.15rem;
+    padding-left: 0.35rem;
+    border-left: 1px solid #d4d4d4;
+}
+
+#taskStatusToggle {
+    width: 1.5rem;
+    border-radius: 3px 0 0 3px;
+}
+
+#taskStatusToggle.on {
+    /* keep its blue border above the status button, which overlaps it. */
+    position: relative;
+    z-index: 1;
+}
+
+#taskStatusToggle::before {
+    content: "";
+    width: 0.9rem;
+    height: 0.9rem;
+    background: url("/src/assets/filter.svg") center / contain no-repeat;
+    opacity: 0.7;
+}
+
+#taskStatusToggle.on::before {
+    opacity: 1;
+}
+
+#taskStatusButton {
+    /* share the border with the filter toggle to look like one box. */
+    margin-left: -1px;
+    border-radius: 0 3px 3px 0;
+    padding: 0 0.45rem;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+}
+
+#taskStatusButton.muted #taskStatusLabel {
+    opacity: 0.55;
+}
+
+#taskStatusButton .arrow {
+    width: 0.6rem;
+    height: 0.6rem;
+    background-image: url("/src/assets/down-arrow.svg");
+    background-repeat: no-repeat;
+    background-size: 8px;
+    background-position: center;
+    opacity: 0.6;
+}
+
+#taskStatusButton.muted .arrow {
+    opacity: 0.33;
+}
+
+#taskStatusPopup {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    z-index: 2;
+    min-width: 8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 2px;
+    background-color: #fff;
+    border: 1px solid #bbb;
+    border-radius: 3px;
+    box-shadow: 0 2px 6px #0002;
+}
+
+.taskStatus {
+    display: flex;
+    align-items: center;
+    height: 1.5rem;
+    box-sizing: border-box;
+    padding: 0 0.4rem;
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    line-height: 1;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.taskStatus:hover {
+    background-color: #f0f4f8;
+}
+
+.taskStatus.on {
+    background-color: #eefaff;
+}
+
+.taskStatusCheck {
+    width: 0.9rem;
+    font-size: 0.75rem;
+    line-height: 1;
+    color: #28e;
+    visibility: hidden;
+}
+
+.taskStatus.on .taskStatusCheck {
+    visibility: visible;
+}
+
 .openDirButton {
     width: 1.3rem;
     height: 1.3rem;
