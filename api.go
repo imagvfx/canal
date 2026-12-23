@@ -71,8 +71,9 @@ func getEntry(host, session, path string) (*forge.Entry, error) {
 }
 
 // getThumbnail gets the image to show as the thumbnail of an entry.
-// It is the small jpeg when forge has one, and the full thumbnail otherwise.
-func getThumbnail(host, session, path string) ([]byte, error) {
+// It is the full thumbnail when large is set.
+// Otherwise it is the small jpeg when forge has one, and the full thumbnail when not.
+func getThumbnail(host, session, path string, large bool) ([]byte, error) {
 	if session == "" {
 		return nil, fmt.Errorf("login please")
 	}
@@ -87,6 +88,9 @@ func getThumbnail(host, session, path string) ([]byte, error) {
 	err = decodeAPIResponse(resp, &thumb)
 	if err != nil {
 		return nil, err
+	}
+	if large {
+		return thumb.Data, nil
 	}
 	if len(thumb.Tiny) != 0 {
 		return thumb.Tiny, nil

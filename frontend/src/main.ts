@@ -1150,7 +1150,7 @@ function redrawCurrentEntry(app: any) {
 	let ent = querySelector("#currentEntry") as HTMLElement;
 	ent.dataset.path = app.Path;
 	let entryThumbnail = querySelector("#currentEntryThumbnail") as HTMLImageElement;
-	App.GetThumbnail(app.Path).then(function(thumb) {
+	App.GetLargeThumbnail(app.Path).then(function(thumb) {
 		entryThumbnail.src = thumb;
 	}).catch(logError);
 }

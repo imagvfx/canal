@@ -213,11 +213,29 @@ func (a *App) findThumbPath(path string) (string, bool) {
 	return "", false
 }
 
-// GetThumbnail returns a data url of the thumbnail of an entry, or of its
+// GetThumbnail returns a data url of the tiny thumbnail of an entry, or of its
 // closest parent that has one.
+// It is for lists, which show many thumbnails.
 func (a *App) GetThumbnail(path string) (string, error) {
+	return a.thumbnailOf(path, false)
+}
+
+// GetLargeThumbnail is GetThumbnail for the large thumbnail.
+// It is for the one thumbnail that is drawn larger than the tiny one.
+func (a *App) GetLargeThumbnail(path string) (string, error) {
+	return a.thumbnailOf(path, true)
+}
+
+// thumbnailOf returns a data url of the thumbnail of an entry, or of its
+// closest parent that has one.
+// The large and the tiny thumbnails are cached apart.
+func (a *App) thumbnailOf(path string, large bool) (string, error) {
+	size := "tiny:"
+	if large {
+		size = "large:"
+	}
 	a.thumbnailLock.Lock()
-	thumb := a.thumbnail[path]
+	thumb := a.thumbnail[size+path]
 	a.thumbnailLock.Unlock()
 	if thumb != "" {
 		return thumb, nil
@@ -247,21 +265,21 @@ func (a *App) GetThumbnail(path string) (string, error) {
 		return "", fmt.Errorf("couldn't find thumbnail: %v", path)
 	}
 	a.thumbnailLock.Lock()
-	thumb = a.thumbnail[thumbPath]
+	thumb = a.thumbnail[size+thumbPath]
 	if thumb != "" {
-		a.thumbnail[path] = thumb
+		a.thumbnail[size+path] = thumb
 		a.thumbnailLock.Unlock()
 		return thumb, nil
 	}
 	a.thumbnailLock.Unlock()
-	data, err := getThumbnail(a.host, a.session, thumbPath)
+	data, err := getThumbnail(a.host, a.session, thumbPath, large)
 	if err != nil {
 		return "", err
 	}
 	thumb = "data:" + http.DetectContentType(data) + ";base64," + base64.StdEncoding.EncodeToString(data)
 	a.thumbnailLock.Lock()
-	a.thumbnail[thumbPath] = thumb
-	a.thumbnail[path] = thumb
+	a.thumbnail[size+thumbPath] = thumb
+	a.thumbnail[size+path] = thumb
 	a.thumbnailLock.Unlock()
 	return thumb, nil
 }
