@@ -1047,9 +1047,42 @@ function redrawPathTrail() {
 
 // setCurrentPath draws the current path in the address line, as links to each part.
 // The path the right key would follow from the selection comes after it in a faint color.
+// drawStatusDot colors dot with the status of ent, as forge draws its statusDot.
+// With temp, the temp status of ent is drawn over the color.
+// The dot is grey when ent has no status.
+async function drawStatusDot(dot: HTMLElement, ent: any, temp: boolean) {
+	// an entry without any property comes with null.
+	let props = ent.Property || {};
+	let status = "";
+	if (props["status"]) {
+		status = props["status"].Eval;
+	}
+	let color = await App.StatusColor(ent.Type, status);
+	if (color) {
+		dot.style.backgroundColor = color + "cc";
+		dot.style.borderColor = color;
+	}
+	dot.title = status;
+	if (!status) {
+		dot.title = "(none)";
+	}
+	let tempProp = props["temp_status"];
+	if (temp && tempProp && tempProp.Value.trim() != "") {
+		// forge takes a temp status that is not blank as set.
+		dot.classList.add("temp");
+		dot.title += " (temp)";
+	}
+}
+
 function setCurrentPath(app: any) {
 	let currentPath = querySelector("#currentPath");
 	let children = [];
+	if (app.Entry) {
+		let dot = document.createElement("div");
+		dot.classList.add("statusDot");
+		drawStatusDot(dot, app.Entry, true).catch(logError);
+		children.push(dot);
+	}
 	let under = app.Path + "/";
 	if (app.Path == "/") {
 		under = "/";
@@ -1236,6 +1269,10 @@ function redrawEntryList(app: any) {
 			let thumbEl = document.createElement("img") as HTMLImageElement;
 			thumbEl.classList.add("thumbnail");
 			div.append(thumbEl);
+			let dot = document.createElement("div");
+			dot.classList.add("statusDot");
+			drawStatusDot(dot, ent, true).catch(logError);
+			div.append(dot);
 			let label = ent.Name;
 			if (app.Options.AssignedOnly) {
 				if (ent.Path.startsWith(prefix)) {
@@ -1623,7 +1660,7 @@ function addEntryInfoDiv(ent: any) {
 	let title = document.createElement("div");
 	title.classList.add("title");
 	let dot = document.createElement("div");
-	dot.classList.add("statusDot", "hidden");
+	dot.classList.add("statusDot");
 	title.append(dot);
 	let name = document.createElement("div");
 	name.classList.add("titleName");
@@ -1697,22 +1734,7 @@ async function redrawInfoArea(app: any) {
 		titleNameDiv.append(plistTglDiv);
 		titleDiv.append(openDirButton);
 
-		let statusProp = ent.Property["status"];
-		if (statusProp) {
-			let status = statusProp.Eval;
-			let color = await App.StatusColor(ent.Type, status);
-			if (!color) {
-				color = "#dddddd"
-			}
-			let dot = entDiv.querySelector(".statusDot") as HTMLElement;
-			dot.title = status;
-			if (!status) {
-				dot.title = "(none)";
-			}
-			dot.style.backgroundColor = color;
-			dot.style.border = "1px solid " + color + "bb";
-			dot.classList.remove("hidden");
-		}
+		await drawStatusDot(entDiv.querySelector(".statusDot") as HTMLElement, ent, false);
 		let propsDiv = document.createElement("div");
 		propsDiv.classList.add("entryProperties");
 		propsDiv.classList.add("hidden");
@@ -1822,22 +1844,7 @@ async function redrawInfoArea(app: any) {
 			let titleDiv = entDiv.querySelector(".title") as HTMLElement;
 			titleDiv.classList.add("pathLink", "link");
 			titleDiv.dataset.path = ent.Path;
-			let statusProp = ent.Property["status"];
-			if (statusProp) {
-				let status = statusProp.Eval;
-				let color = await App.StatusColor(ent.Type, status);
-				if (!color) {
-					color = "#dddddd"
-				}
-				let dot = entDiv.querySelector(".statusDot") as HTMLElement;
-				dot.title = status;
-				if (!status) {
-					dot.title = "(none)";
-				}
-				dot.style.backgroundColor = color+"dd";
-				dot.style.border = "1px solid " + color;
-				dot.classList.remove("hidden");
-			}
+			await drawStatusDot(entDiv.querySelector(".statusDot") as HTMLElement, ent, false);
 			let info = entDiv.querySelector(".titleInfo") as HTMLElement;
 			info.innerText = ent.Property["assignee"].Eval;
 			children.push(entDiv);
