@@ -88,7 +88,7 @@ window.onclick = async function(ev) {
 	let reloadAssignedButton = closest(target, "#reloadAssignedButton");
 	if (reloadAssignedButton) {
 		if (!reloadAssignedButton.classList.contains("disabled")) {
-			App.ReloadAssigned().then(redrawAll).catch(logError);
+			App.ReloadEntry().then(redrawAll).catch(logError);
 		}
 	}
 	let recentsButton = closest(target, "#recentsButton");
@@ -219,6 +219,17 @@ window.onmouseover = async function(ev) {
 	}
 }
 
+// showMyTasks goes to the root, where tasks are listed, and searches them again.
+async function showMyTasks() {
+	let app = await App.State();
+	if (app.Path == "/") {
+		await App.ReloadEntry();
+	} else {
+		await App.GoTo("/");
+	}
+	await redrawAll();
+}
+
 async function openScene(scene: HTMLElement) {
 	try {
 		let app = await App.State();
@@ -325,6 +336,10 @@ window.onchange = async function(ev) {
 		try {
 			let checkbox = assignedCheckBox as HTMLInputElement;
 			await App.SetAssignedOnly(checkbox.checked);
+			if (checkbox.checked) {
+				await showMyTasks();
+				return;
+			}
 			await App.ReloadEntry();
 		} catch (err) {
 			// The option may not be restored whenuser run the App next time.
@@ -544,6 +559,15 @@ window.onkeydown = async function(ev) {
 		let ent = document.querySelector("#currentEntry") as HTMLElement;
 		let path = ent.dataset.path as string;
 		if (path == "/") {
+			return;
+		}
+		if (app.Options.AssignedOnly && app.TaskPaths.includes(path)) {
+			// opened from the task list, go back there.
+			entryList.dataset.oldPath = path;
+			App.GoTo("/").then(async function() {
+				await redrawAll();
+				setSelected(true);
+			}).catch(logError);
 			return;
 		}
 		let toks = path.split("/");
@@ -946,7 +970,12 @@ function redrawEntryList(app: any) {
 			let thumbEl = document.createElement("img") as HTMLImageElement;
 			thumbEl.classList.add("thumbnail");
 			div.append(thumbEl);
-			div.append(document.createTextNode(ent.Name));
+			let label = ent.Name;
+			if (app.Options.AssignedOnly && app.Path == "/") {
+				// tasks can be at any depth, show where they are.
+				label = ent.Path.slice(1);
+			}
+			div.append(document.createTextNode(label));
 			div.dataset.path = ent.Path;
 			div.dataset.thumbPath = ent.Path;
 			div.onclick = async function() {
@@ -1026,6 +1055,11 @@ function setSelected(fallbackSelection: boolean) {
 			// don't need to reset old path
 			let selPath = path + "/" + selName;
 			sel = document.querySelector(".item[data-path='" + selPath + "']");
+			let task = document.querySelector(".item[data-path='" + oldPath + "']");
+			if (task) {
+				// tasks are listed by their full path.
+				sel = task;
+			}
 		} else {
 			// the entry might be deleted or so...
 			entryList.dataset.oldPath = path;
