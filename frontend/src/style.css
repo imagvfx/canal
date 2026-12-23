@@ -576,6 +576,40 @@ body {
 
 #currentEntry {
     margin: 0.5rem 1rem 0 1rem;
+    display: flex;
+    gap: 0.3rem;
+}
+
+#siblingButtons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.siblingButton {
+    flex: 1;
+    width: 1.5rem;
+    box-sizing: border-box;
+    border-radius: 3px;
+    border: 1px solid #ccc;
+    cursor: pointer;
+    background-image: url("/src/assets/down-arrow.svg");
+    background-repeat: no-repeat;
+    background-size: 8px;
+    background-position: center;
+}
+
+.siblingButton:not(.disabled):hover {
+    background-color: #eee;
+}
+
+.siblingButton.disabled {
+    cursor: default;
+    opacity: 0.3;
+}
+
+#prevSiblingButton {
+    rotate: 180deg;
 }
 
 #currentEntryThumbnail {
