@@ -144,6 +144,9 @@ body {
 
 #thumbnailPopup {
     position: absolute;
+    /* without a position it sits below the app while hidden, and its border makes the page taller than the window. */
+    top: 0;
+    left: 0;
     display: flex;
     border: 1px solid #888;
     border-radius: 2px;
