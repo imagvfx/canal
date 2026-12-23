@@ -1392,18 +1392,21 @@ async function goUp(path: string) {
 	setSelected(true);
 }
 
-// goSibling goes to the next one of the same kind as the current path, or to the previous one when dir is -1.
-// At a folder it is the sibling folder, and at a task in my tasks it is the next task that was found.
-// At a task out of my tasks it is not a sibling in the strict sense, but the task of the same name
+// goSibling goes from a task to the next task, or to the previous one when dir is -1.
+// In my tasks it is the next task that was found.
+// Out of my tasks it is not a sibling in the strict sense, but the task of the same name
 // below a sibling of its parent, such as from 010/comp to 020/comp.
 // The sibling tasks of one parent are of other kinds, so the same task of the next parent is the one beside it.
-// Nothing moves when there is no such one.
+// Nothing moves at a folder, or when there is no such task.
 async function goSibling(dir: number) {
 	let app = await App.State();
 	let path = app.Path;
 	let target = "";
 	let elems = null;
-	if (app.AtLeaf && !app.Options.AssignedOnly) {
+	if (!app.AtLeaf) {
+		return;
+	}
+	if (!app.Options.AssignedOnly) {
 		let toks = path.split("/");
 		let name = toks.pop();
 		let parent = toks.join("/");
@@ -1432,26 +1435,8 @@ async function goSibling(dir: number) {
 			return;
 		}
 	} else {
-		// find the list that shows the item the path is below, as goUp does, but without moving.
-		let entries: any[] = [];
-		let i = -1;
-		let at = path;
-		while (i < 0 && at != "/") {
-			let toks = at.split("/");
-			toks.pop();
-			let parent = toks.join("/");
-			if (parent == "") {
-				parent = "/";
-			}
-			if (app.Options.AssignedOnly) {
-				parent = taskListParent(at, app.Options.TaskGroupBy);
-			}
-			at = parent;
-			let under = at == "/" ? "/" : at + "/";
-			let step = under + path.slice(under.length).split("/")[0];
-			entries = await App.EntriesAt(at);
-			i = entries.findIndex((ent) => ent.Path == step || ent.Path == path);
-		}
+		let entries = await App.EntriesAt(taskListParent(path, app.Options.TaskGroupBy));
+		let i = entries.findIndex((ent) => ent.Path == path);
 		if (i < 0 || i + dir < 0 || i + dir >= entries.length) {
 			return;
 		}
