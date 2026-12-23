@@ -91,6 +91,25 @@ window.onclick = async function(ev) {
 			toggleMyTasks(!myTasksButton.classList.contains("on"));
 		}
 	}
+	let taskStatusToggle = closest(target, "#taskStatusToggle");
+	if (taskStatusToggle) {
+		if (!taskStatusToggle.classList.contains("disabled")) {
+			toggleTaskStatusFilter(!taskStatusToggle.classList.contains("on"));
+		}
+	}
+	let taskStatusButton = closest(target, "#taskStatusButton");
+	if (taskStatusButton) {
+		if (!taskStatusButton.classList.contains("disabled")) {
+			querySelector("#taskStatusPopup").classList.toggle("hidden");
+		}
+	}
+	let taskStatus = closest(target, ".taskStatus");
+	if (taskStatus) {
+		toggleTaskStatus(taskStatus.dataset.status as string);
+	}
+	if (!taskStatusButton && !closest(target, "#taskStatusPopup")) {
+		querySelector("#taskStatusPopup").classList.add("hidden");
+	}
 	let recentsButton = closest(target, "#recentsButton");
 	if (recentsButton) {
 		let recentPaths = querySelector("#recentPaths");
@@ -237,6 +256,42 @@ async function toggleMyTasks(on: boolean) {
 		}
 	} catch (err) {
 		logError(err);
+	}
+}
+
+// toggleTaskStatusFilter turns the status filter on or off and reloads the tasks.
+async function toggleTaskStatusFilter(on: boolean) {
+	try {
+		await App.SetTaskStatusFilter(on);
+	} catch (err) {
+		// same as the my tasks option, not a fatal error.
+		console.log(err);
+	}
+	showMyTasks().catch(logError);
+}
+
+// toggleTaskStatus adds the status to the picked ones, or removes it when it is picked.
+// The tasks are reloaded only when the filter is on.
+async function toggleTaskStatus(status: string) {
+	let app = await App.State();
+	let picked = app.Options.TaskStatuses as string[];
+	if (picked.includes(status)) {
+		picked = picked.filter(s => s != status);
+	} else {
+		picked = [...picked, status];
+	}
+	try {
+		await App.SetTaskStatuses(picked);
+	} catch (err) {
+		// same as the my tasks option, not a fatal error.
+		console.log(err);
+	}
+	if (app.Options.TaskStatusFilter) {
+		showMyTasks().catch(logError);
+	} else {
+		let next = await App.State();
+		currentApp = next;
+		redrawTaskStatusMenu(next).catch(logError);
 	}
 }
 
@@ -797,6 +852,7 @@ async function redrawAll(): Promise<void> {
 		clearLog();
 		redrawLoginArea(app);
 		redrawOptionBar(app);
+		redrawTaskStatusMenu(app).catch(logError);
 		setCurrentPath(app);
 		redrawCurrentEntry(app);
 		redrawEntryList(app);
@@ -845,6 +901,56 @@ async function redrawOptionBar(app: any) {
 	myTasksButton.classList.remove("disabled");
 	myTasksButton.classList.toggle("on", app.Options.AssignedOnly);
 	await refreshOpenDirButton(openDirButton, app.Path);
+}
+
+// redrawTaskStatusMenu draws the filter toggle, the status button, and the statuses in the popup.
+async function redrawTaskStatusMenu(app: any) {
+	let menu = querySelector("#taskStatusMenu");
+	let popup = querySelector("#taskStatusPopup");
+	let toggle = querySelector("#taskStatusToggle");
+	let button = querySelector("#taskStatusButton");
+	// the options stay shown but do not work, when my tasks is off.
+	let disabled = !app.User || !app.Options.AssignedOnly;
+	toggle.classList.toggle("disabled", disabled);
+	button.classList.toggle("disabled", disabled);
+	if (disabled) {
+		popup.classList.add("hidden");
+	}
+	if (!app.User) {
+		toggle.classList.remove("on");
+		return;
+	}
+	let children = [];
+	for (let status of await App.PossibleTaskStatuses()) {
+		let picked = app.Options.TaskStatuses.includes(status);
+		let div = document.createElement("div");
+		div.classList.add("taskStatus");
+		div.classList.toggle("on", picked);
+		div.dataset.status = status;
+		let check = document.createElement("span");
+		check.classList.add("taskStatusCheck");
+		check.innerText = "✓";
+		let dot = document.createElement("div");
+		dot.classList.add("statusDot");
+		dot.style.backgroundColor = await App.TaskStatusColor(status) || "#dddddd";
+		div.append(check, dot, document.createTextNode(status));
+		children.push(div);
+	}
+	if (app != currentApp) {
+		// redrawn with a newer state while waiting.
+		return;
+	}
+	toggle.classList.toggle("on", app.Options.TaskStatusFilter);
+	button.classList.toggle("muted", !app.Options.TaskStatusFilter);
+	let label = querySelector("#taskStatusLabel");
+	let count = app.Options.TaskStatuses.length;
+	label.innerText = count > 0 ? "status (" + count + ")" : "status";
+	popup.replaceChildren(...children);
+	let empty = children.length == 0;
+	menu.classList.toggle("hidden", empty);
+	if (empty) {
+		popup.classList.add("hidden");
+	}
 }
 
 function setCurrentPath(app: any) {
