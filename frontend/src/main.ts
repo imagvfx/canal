@@ -598,8 +598,7 @@ window.onkeydown = async function(ev) {
 				}
 				return;
 			}
-			await onclickElement(sel);
-			setSelected(true);
+			await onclickElement(sel, true);
 		}
 		return;
 	} else if (ev.code == "Enter" || ev.code == "NumpadEnter") {
@@ -611,8 +610,7 @@ window.onkeydown = async function(ev) {
 				openScene(sel);
 				return;
 			}
-			await onclickElement(sel);
-			setSelected(true);
+			await onclickElement(sel, true);
 		}
 		return;
 	}
@@ -974,13 +972,17 @@ function redrawEntryList(app: any) {
 			if (app.Options.AssignedOnly && app.Path == "/") {
 				// tasks can be at any depth, show where they are.
 				label = ent.Path.slice(1);
+				let elems = app.TaskElements[ent.Path];
+				if (elems) {
+					label += "/" + elems.join(",");
+					div.dataset.taskElems = elems.join(" ");
+				}
 			}
 			div.append(document.createTextNode(label));
 			div.dataset.path = ent.Path;
 			div.dataset.thumbPath = ent.Path;
 			div.onclick = async function() {
-				await onclickElement(div);
-				setSelected(false);
+				await onclickElement(div, false);
 			}
 			children.push(div);
 		}
@@ -1079,12 +1081,36 @@ function setSelected(fallbackSelection: boolean) {
 	}
 }
 
-async function onclickElement(div: HTMLElement) {
+async function onclickElement(div: HTMLElement, fallbackSelection: boolean) {
 	await App.GoTo(div.dataset.path as string);
 	try {
 		await redrawAll();
 	} catch (err) {
 		logError(err);
+	}
+	setSelected(fallbackSelection);
+	let taskElems = div.dataset.taskElems;
+	if (taskElems) {
+		selectElement(taskElems.split(" "));
+	}
+}
+
+// selectElement selects the first scene that belongs to one of the elements.
+function selectElement(elems: string[]) {
+	let scenes = querySelectorAll("#entryList .scene.latest");
+	for (let scene of Array.from(scenes)) {
+		// the main element doesn't have a name in scene files.
+		let elem = scene.dataset.elem || "main";
+		if (!elems.includes(elem)) {
+			continue;
+		}
+		let sel = document.querySelector("#entryList .item.selected");
+		if (sel) {
+			sel.classList.remove("selected");
+		}
+		scene.classList.add("selected");
+		showInEntryList(scene, "nearest");
+		return;
 	}
 }
 

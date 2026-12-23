@@ -71,16 +71,21 @@ func ancestorLeafQueries(ents []*forge.Entry, leafType string) []string {
 // so the list holds only entries the app can go to, each once.
 // It also returns the names of the elements the replaced entries belong to, by leaf path.
 // An element is a direct child of a leaf.
+// A leaf that is assigned itself gets no element names, as the whole leaf is the user's.
 func foldIntoLeaves(ents []*forge.Entry, leaves map[string]*forge.Entry) ([]*forge.Entry, map[string][]string) {
 	folded := make([]*forge.Entry, 0, len(ents))
 	elems := make(map[string][]string)
 	added := make(map[string]bool)
+	own := make(map[string]bool)
 	for _, e := range ents {
 		orig := e.Path
 		for _, p := range ancestorPaths(orig) {
 			if leaves[p] != nil {
 				e = leaves[p]
 			}
+		}
+		if e.Path == orig {
+			own[orig] = true
 		}
 		if e.Path != orig {
 			elem, _, _ := strings.Cut(strings.TrimPrefix(orig, e.Path+"/"), "/")
@@ -93,6 +98,9 @@ func foldIntoLeaves(ents []*forge.Entry, leaves map[string]*forge.Entry) ([]*for
 		}
 		added[e.Path] = true
 		folded = append(folded, e)
+	}
+	for p := range own {
+		delete(elems, p)
 	}
 	return folded, elems
 }
