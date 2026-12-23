@@ -748,12 +748,14 @@ function copyToClipboard(msg: string) {
 
 function clearLog() {
 	let bar = querySelector("#statusBar");
+	bar.classList.remove("error");
 	bar.innerText = "";
 }
 
 function log(msg: string) {
 	let m = msg.split("\n")[0];
 	let bar = querySelector("#statusBar");
+	bar.classList.remove("error");
 	bar.innerText = m;
 }
 
@@ -761,6 +763,7 @@ function logError(err: any) {
 	console.log(err);
 	let e = err.toString().split("\n")[0];
 	let bar = querySelector("#statusBar");
+	bar.classList.add("error");
 	bar.innerText = e;
 }
 
