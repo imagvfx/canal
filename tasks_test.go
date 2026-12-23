@@ -36,6 +36,13 @@ func TestFoldIntoLeaves(t *testing.T) {
 			wantElems: map[string][]string{},
 		},
 		{
+			name:      "an assigned leaf names no elements",
+			leaves:    comp,
+			paths:     []string{"/s/a/comp/roto", "/s/a/comp"},
+			want:      []string{"/s/a/comp"},
+			wantElems: map[string][]string{},
+		},
+		{
 			name:      "an element is named once",
 			leaves:    comp,
 			paths:     []string{"/s/a/comp/roto/v001", "/s/a/comp/roto/v002"},
