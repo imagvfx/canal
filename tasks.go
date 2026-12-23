@@ -48,6 +48,7 @@ func taskSearchQuery(user string, opt Options) string {
 // SetTaskStatusFilter enables or disables status filtering for tasks, and remembers it for the next run.
 func (a *App) SetTaskStatusFilter(on bool) error {
 	a.state.Options.TaskStatusFilter = on
+	a.tasks = nil
 	value, err := json.Marshal(on)
 	if err != nil {
 		return err
@@ -58,11 +59,131 @@ func (a *App) SetTaskStatusFilter(on bool) error {
 // SetTaskStatuses sets statuses of tasks to show, and remembers them for the next run.
 func (a *App) SetTaskStatuses(stats []string) error {
 	a.state.Options.TaskStatuses = stats
+	a.tasks = nil
 	value, err := json.Marshal(stats)
 	if err != nil {
 		return err
 	}
 	return setUserData(a.host, a.session, a.user, "options.task_statuses", string(value))
+}
+
+// isValidTaskGroupBy reports whether groupBy is a supported task grouping level.
+func isValidTaskGroupBy(groupBy string) bool {
+	switch groupBy {
+	case "", "show", "category", "group":
+		return true
+	default:
+		return false
+	}
+}
+
+// SetTaskGroupBy sets how tasks are grouped by path, and remembers it for the next run.
+func (a *App) SetTaskGroupBy(groupBy string) error {
+	if !isValidTaskGroupBy(groupBy) {
+		groupBy = ""
+	}
+	a.state.Options.TaskGroupBy = groupBy
+	value, err := json.Marshal(groupBy)
+	if err != nil {
+		return err
+	}
+	return setUserData(a.host, a.session, a.user, "options.task_group_by", string(value))
+}
+
+// taskEntriesAt returns entries to show at path when viewing tasks.
+// Above the grouping depth it returns direct children that contain tasks.
+// At or below the grouping depth it returns tasks under path.
+func (a *App) taskEntriesAt(path string) ([]*forge.Entry, error) {
+	if a.tasks == nil {
+		err := a.ReloadTasks()
+		if err != nil {
+			return nil, err
+		}
+	}
+	groupDepth := taskGroupDepth(a.state.Options.TaskGroupBy)
+	curDepth := pathDepth(path)
+	if curDepth < groupDepth {
+		children, err := a.ListAllEntries(path)
+		if err != nil {
+			return nil, err
+		}
+		return filterChildTaskEntries(children, a.tasks, path), nil
+	}
+	return tasksUnder(a.tasks, path), nil
+}
+
+// taskGroupDepth returns the path depth for a task grouping level.
+func taskGroupDepth(groupBy string) int {
+	switch groupBy {
+	case "show":
+		return 1
+	case "category":
+		return 2
+	case "group":
+		return 3
+	default:
+		return 0
+	}
+}
+
+// pathDepth returns the number of path segments, or 0 for the root.
+func pathDepth(pth string) int {
+	trimmed := strings.Trim(pth, "/")
+	if trimmed == "" {
+		return 0
+	}
+	return strings.Count(trimmed, "/") + 1
+}
+
+// tasksUnder returns tasks located strictly below dir.
+func tasksUnder(tasks []*forge.Entry, dir string) []*forge.Entry {
+	prefix := dir + "/"
+	if dir == "/" {
+		prefix = "/"
+	}
+	under := make([]*forge.Entry, 0)
+	for _, t := range tasks {
+		if strings.HasPrefix(t.Path, prefix) && t.Path != dir {
+			under = append(under, t)
+		}
+	}
+	return under
+}
+
+// childTaskPaths returns sorted unique direct child paths of dir that lead to tasks.
+func childTaskPaths(tasks []*forge.Entry, dir string) []string {
+	prefix := dir + "/"
+	if dir == "/" {
+		prefix = "/"
+	}
+	paths := make([]string, 0)
+	for _, t := range tasks {
+		if !strings.HasPrefix(t.Path, prefix) {
+			continue
+		}
+		rest := strings.TrimPrefix(t.Path, prefix)
+		child, _, _ := strings.Cut(rest, "/")
+		if child != "" {
+			paths = append(paths, prefix+child)
+		}
+	}
+	slices.Sort(paths)
+	return slices.Compact(paths)
+}
+
+// filterChildTaskEntries keeps direct children of dir that lead to a task.
+func filterChildTaskEntries(children, tasks []*forge.Entry, dir string) []*forge.Entry {
+	want := make(map[string]bool)
+	for _, p := range childTaskPaths(tasks, dir) {
+		want[p] = true
+	}
+	kept := make([]*forge.Entry, 0, len(want))
+	for _, c := range children {
+		if want[c.Path] {
+			kept = append(kept, c)
+		}
+	}
+	return kept
 }
 
 // PossibleTaskStatuses returns status names that a leaf entry can have.

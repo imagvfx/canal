@@ -267,7 +267,7 @@ async function toggleTaskStatusFilter(on: boolean) {
 		// same as the my tasks option, not a fatal error.
 		console.log(err);
 	}
-	showMyTasks().catch(logError);
+	reloadTaskView().catch(logError);
 }
 
 // toggleTaskStatus adds the status to the picked ones, or removes it when it is picked.
@@ -287,7 +287,7 @@ async function toggleTaskStatus(status: string) {
 		console.log(err);
 	}
 	if (app.Options.TaskStatusFilter) {
-		showMyTasks().catch(logError);
+		reloadTaskView().catch(logError);
 	} else {
 		let next = await App.State();
 		currentApp = next;
@@ -295,13 +295,65 @@ async function toggleTaskStatus(status: string) {
 	}
 }
 
-// showMyTasks goes to the root, where tasks are listed, and searches them again.
+// setTaskGroupBy changes the level the tasks are grouped by.
+// It goes up to the new group level when the current path is below it.
+async function setTaskGroupBy(groupBy: string) {
+	try {
+		await App.SetTaskGroupBy(groupBy);
+	} catch (err) {
+		// same as the my tasks option, not a fatal error.
+		console.log(err);
+	}
+	try {
+		let app = await App.State();
+		if (app.AtLeaf) {
+			if (app.TaskPaths.includes(app.Path)) {
+				// opened from the task list, go up to its new group level.
+				entryList.dataset.oldPath = app.Path;
+				await App.GoTo(taskListParent(app.Path, groupBy));
+				await redrawAll();
+				setSelected(true);
+				return;
+			}
+			currentApp = app;
+			redrawOptionBar(app).catch(logError);
+			return;
+		}
+		let depth = taskGroupDepth(groupBy);
+		if (pathDepth(app.Path) > depth) {
+			await App.GoTo(pathPrefix(app.Path, depth));
+		} else {
+			await App.ReloadEntry();
+		}
+		await redrawAll();
+	} catch (err) {
+		logError(err);
+	}
+}
+
+// reloadTaskView refreshes tasks at the current folder, or goes up to the task list from a leaf.
+async function reloadTaskView() {
+	let app = await App.State();
+	if (app.AtLeaf) {
+		await showMyTasks();
+		return;
+	}
+	await App.ReloadEntry();
+	await redrawAll();
+}
+
+// showMyTasks searches tasks again, and shows them at the current path when the task list has it.
+// From a leaf or a path below the group level, it goes up to the level that lists it.
 async function showMyTasks() {
 	let app = await App.State();
-	if (app.Path == "/") {
-		await App.ReloadEntry();
+	let groupBy = app.Options.TaskGroupBy;
+	let depth = taskGroupDepth(groupBy);
+	if (app.AtLeaf) {
+		await App.GoTo(taskListParent(app.Path, groupBy));
+	} else if (pathDepth(app.Path) > depth) {
+		await App.GoTo(pathPrefix(app.Path, depth));
 	} else {
-		await App.GoTo("/");
+		await App.ReloadEntry();
 	}
 	await redrawAll();
 }
@@ -400,6 +452,13 @@ contextMenu.oncontextmenu = function(ev) {
 window.onchange = async function(ev) {
 	let target = (<HTMLElement> ev.target);
 
+	let taskGroupBy = closest(target, "#taskGroupBy") as HTMLSelectElement;
+	if (taskGroupBy) {
+		taskGroupBy.blur();
+		setTaskGroupBy(taskGroupBy.value);
+		return;
+	}
+
 	let availableProgramSelect = closest(target, "#availableProgramSelect");
 	if (availableProgramSelect) {
 		let select = availableProgramSelect as HTMLInputElement;
@@ -413,6 +472,9 @@ let currentApp: any = null;
 
 window.onkeydown = async function(ev) {
 	let target = (<HTMLElement> ev.target);
+	if (target.tagName == "SELECT") {
+		return;
+	}
 	let newElementFieldInput = closest(target, ".newElementFieldInput");
 	if (!newElementFieldInput && (ev.code == "ArrowUp" || ev.code == "ArrowDown" || ev.code == "PageUp" || ev.code == "PageDown")) {
 		ev.preventDefault();
@@ -616,10 +678,11 @@ window.onkeydown = async function(ev) {
 		if (path == "/") {
 			return;
 		}
-		if (app.Options.AssignedOnly && app.TaskPaths.includes(path)) {
-			// opened from the task list, go back there.
+		if (app.Options.AssignedOnly) {
+			// levels below the group level are not listed, go back to the group level.
+			let parent = taskListParent(path, app.Options.TaskGroupBy);
 			entryList.dataset.oldPath = path;
-			App.GoTo("/").then(async function() {
+			App.GoTo(parent).then(async function() {
 				await redrawAll();
 				setSelected(true);
 			}).catch(logError);
@@ -891,15 +954,21 @@ function redrawLoginArea(app: any) {
 
 async function redrawOptionBar(app: any) {
 	let myTasksButton = querySelector("#myTasksButton");
+	let taskGroupBy = querySelector("#taskGroupBy") as HTMLSelectElement;
 	let openDirButton = querySelector("#openCurrentDir");
 	if (!app.User) {
 		myTasksButton.classList.add("disabled");
 		myTasksButton.classList.remove("on");
+		taskGroupBy.classList.add("disabled");
+		taskGroupBy.disabled = true;
 		openDirButton.dataset.path = "";
 		return;
 	}
 	myTasksButton.classList.remove("disabled");
 	myTasksButton.classList.toggle("on", app.Options.AssignedOnly);
+	taskGroupBy.classList.toggle("disabled", !app.Options.AssignedOnly);
+	taskGroupBy.disabled = !app.Options.AssignedOnly;
+	taskGroupBy.value = app.Options.TaskGroupBy || "";
 	await refreshOpenDirButton(openDirButton, app.Path);
 }
 
@@ -1013,6 +1082,37 @@ function redrawCurrentEntry(app: any) {
 
 let thumbnailObserver: IntersectionObserver | null = null;
 
+// taskGroupDepth returns the path depth of the group-by level, 0 when tasks are not grouped.
+function taskGroupDepth(groupBy: string): number {
+	switch (groupBy) {
+	case "show":
+		return 1;
+	case "category":
+		return 2;
+	case "group":
+		return 3;
+	default:
+		return 0;
+	}
+}
+
+// pathDepth returns the number of names in the path.
+function pathDepth(path: string): number {
+	return path.split("/").filter(p => p != "").length;
+}
+
+// pathPrefix returns the first depth names of the path as a path.
+function pathPrefix(path: string, depth: number): string {
+	let parts = path.split("/").filter(p => p != "").slice(0, depth);
+	return parts.length == 0 ? "/" : "/" + parts.join("/");
+}
+
+// taskListParent returns the folder that lists the task of the path under the grouping.
+function taskListParent(path: string, groupBy: string): string {
+	let depth = Math.min(taskGroupDepth(groupBy), Math.max(0, pathDepth(path) - 1));
+	return pathPrefix(path, depth);
+}
+
 function redrawEntryList(app: any) {
 	let entryList = querySelector("#entryList");
 	entryList.dataset.search = "";
@@ -1064,6 +1164,7 @@ function redrawEntryList(app: any) {
 			children.push(elem);
 		}
 	} else {
+		let prefix = app.Path == "/" ? "/" : app.Path + "/";
 		for (let ent of app.Entries) {
 			let div = document.createElement("div") as HTMLElement;
 			div.classList.add("entry");
@@ -1072,9 +1173,12 @@ function redrawEntryList(app: any) {
 			thumbEl.classList.add("thumbnail");
 			div.append(thumbEl);
 			let label = ent.Name;
-			if (app.Options.AssignedOnly && app.Path == "/") {
-				// tasks can be at any depth, show where they are.
-				label = ent.Path.slice(1);
+			if (app.Options.AssignedOnly) {
+				if (ent.Path.startsWith(prefix)) {
+					label = ent.Path.slice(prefix.length);
+				} else {
+					label = ent.Path.slice(1);
+				}
 				let elems = app.TaskElements[ent.Path];
 				if (elems) {
 					label += " › " + elems.join(", ");

@@ -192,6 +192,28 @@ body {
     visibility: visible;
 }
 
+#taskGroupBy {
+    margin-left: 0.15rem;
+    padding: 0 1.35rem 0 0.45rem;
+    font-size: 0.8rem;
+    font-family: inherit;
+    color: inherit;
+    /* the native look places its text lower than the other buttons. */
+    appearance: none;
+    -webkit-appearance: none;
+    outline: none;
+    background-color: #fafafa;
+    /* a select cannot hold an arrow element to fade, so the image itself is dim. */
+    background-image: url("/src/assets/down-arrow-dim.svg");
+    background-repeat: no-repeat;
+    background-size: 8px;
+    background-position: right 0.45rem center;
+}
+
+#taskGroupBy:not(.disabled):hover {
+    background-color: #fff;
+}
+
 .openDirButton {
     width: 1.3rem;
     height: 1.3rem;

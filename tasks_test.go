@@ -58,3 +58,72 @@ func TestTaskSearchQuery(t *testing.T) {
 		}
 	}
 }
+
+func TestIsValidTaskGroupBy(t *testing.T) {
+	valid := []string{"", "show", "category", "group"}
+	for _, g := range valid {
+		if !isValidTaskGroupBy(g) {
+			t.Fatalf("expected %q to be valid", g)
+		}
+	}
+	invalid := []string{"unit", "part", "shot", "asset", "other"}
+	for _, g := range invalid {
+		if isValidTaskGroupBy(g) {
+			t.Fatalf("expected %q to be invalid", g)
+		}
+	}
+}
+
+func TestPathDepth(t *testing.T) {
+	cases := map[string]int{
+		"/":                0,
+		"/s":               1,
+		"/s/shot":          2,
+		"/s/shot/sq01":     3,
+		"/s/shot/sq01/010": 4,
+	}
+	for pth, want := range cases {
+		got := pathDepth(pth)
+		if got != want {
+			t.Fatalf("path %q: got %d, want %d", pth, got, want)
+		}
+	}
+}
+
+func TestTaskTreeHelpers(t *testing.T) {
+	tasks := []*forge.Entry{
+		{Path: "/s1/asset/chr/hero/mdl"},
+		{Path: "/s1/shot/sq01/010/comp"},
+		{Path: "/s1/shot/sq01/020/lit"},
+		{Path: "/s2/shot/sq02/010/comp"},
+	}
+	gotShows := childTaskPaths(tasks, "/")
+	wantShows := []string{"/s1", "/s2"}
+	if !reflect.DeepEqual(gotShows, wantShows) {
+		t.Fatalf("shows: got %v, want %v", gotShows, wantShows)
+	}
+	gotCategs := childTaskPaths(tasks, "/s1")
+	wantCategs := []string{"/s1/asset", "/s1/shot"}
+	if !reflect.DeepEqual(gotCategs, wantCategs) {
+		t.Fatalf("categories: got %v, want %v", gotCategs, wantCategs)
+	}
+	under := tasksUnder(tasks, "/s1/shot")
+	gotUnder := make([]string, 0, len(under))
+	for _, e := range under {
+		gotUnder = append(gotUnder, e.Path)
+	}
+	wantUnder := []string{"/s1/shot/sq01/010/comp", "/s1/shot/sq01/020/lit"}
+	if !reflect.DeepEqual(gotUnder, wantUnder) {
+		t.Fatalf("under: got %v, want %v", gotUnder, wantUnder)
+	}
+	children := []*forge.Entry{{Path: "/s2"}, {Path: "/s3"}, {Path: "/s1"}}
+	kept := filterChildTaskEntries(children, tasks, "/")
+	gotKept := make([]string, 0, len(kept))
+	for _, e := range kept {
+		gotKept = append(gotKept, e.Path)
+	}
+	wantKept := []string{"/s2", "/s1"}
+	if !reflect.DeepEqual(gotKept, wantKept) {
+		t.Fatalf("filtered children: got %v, want %v", gotKept, wantKept)
+	}
+}
