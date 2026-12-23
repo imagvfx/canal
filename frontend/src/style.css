@@ -29,38 +29,57 @@ body {
 }
 
 #optionBar {
-    margin: 0.5rem 1rem 0.2rem 1rem;
+    margin: 0.5rem 1rem 0.25rem 1rem;
     display: flex;
     align-items: center;
 }
 
-#assignedCheckBox:disabled + label {
-    color: #888;
+#taskOptions {
+    padding: 3px;
+    border: 1px solid #aeaeae;
+    border-radius: 4px;
+    background-color: #eee;
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
 }
 
-#reloadAssignedButton {
-    width: 1rem;
-    height: 1rem;
+#myTasksButton {
+    padding: 0 0.45rem;
+    font-size: 0.8rem;
+}
+
+.entryListOption {
+    height: 1.5rem;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    background-color: #fafafa;
     box-sizing: border-box;
-    border-radius: 2px;
-    border: 1px solid #0000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
     cursor: pointer;
-    background-image: url("/src/assets/reload.svg");
-    background-repeat: no-repeat;
-    background-size: 0.6rem;
-    background-origin: content-box;
-    background-position: center;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
-#reloadAssignedButton:not(.disabled):hover {
-    border: 1px solid #cde;
-    background-color: #cde8;
-    filter: none;
+.entryListOption:not(.disabled):hover {
+    background-color: #fff;
 }
 
-#reloadAssignedButton.disabled {
+.entryListOption.on {
+    background-color: #eefaff;
+    border-color: #8ad;
+}
+
+.entryListOption.on:not(.disabled):hover {
+    /* keep the blue tint, white would look like an off button. */
+    background-color: #f6fcff;
+}
+
+.entryListOption.disabled {
     cursor: default;
-    filter: invert() brightness(0.5);
+    opacity: 0.3;
 }
 
 .openDirButton {

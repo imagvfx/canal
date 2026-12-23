@@ -85,10 +85,10 @@ window.onclick = async function(ev) {
 		let app = await App.State();
 		App.OpenURL(app.Path).catch(logError);
 	}
-	let reloadAssignedButton = closest(target, "#reloadAssignedButton");
-	if (reloadAssignedButton) {
-		if (!reloadAssignedButton.classList.contains("disabled")) {
-			App.ReloadEntry().then(redrawAll).catch(logError);
+	let myTasksButton = closest(target, "#myTasksButton");
+	if (myTasksButton) {
+		if (!myTasksButton.classList.contains("disabled")) {
+			toggleMyTasks(!myTasksButton.classList.contains("on"));
 		}
 	}
 	let recentsButton = closest(target, "#recentsButton");
@@ -219,6 +219,27 @@ window.onmouseover = async function(ev) {
 	}
 }
 
+// toggleMyTasks turns my tasks on or off and shows the list of the new mode.
+async function toggleMyTasks(on: boolean) {
+	try {
+		await App.SetAssignedOnly(on);
+	} catch (err) {
+		// The option may not be restored when user run the App next time.
+		// But not a fatal error. Just log it.
+		console.log(err);
+	}
+	try {
+		if (on) {
+			await showMyTasks();
+		} else {
+			await App.ReloadEntry();
+			await redrawAll();
+		}
+	} catch (err) {
+		logError(err);
+	}
+}
+
 // showMyTasks goes to the root, where tasks are listed, and searches them again.
 async function showMyTasks() {
 	let app = await App.State();
@@ -329,27 +350,6 @@ window.onchange = async function(ev) {
 		let select = availableProgramSelect as HTMLInputElement;
 		if (select.value != "") {
 			console.log(select.value);
-		}
-	}
-	let assignedCheckBox = closest(target, "#assignedCheckBox");
-	if (assignedCheckBox) {
-		try {
-			let checkbox = assignedCheckBox as HTMLInputElement;
-			await App.SetAssignedOnly(checkbox.checked);
-			if (checkbox.checked) {
-				await showMyTasks();
-				return;
-			}
-			await App.ReloadEntry();
-		} catch (err) {
-			// The option may not be restored whenuser run the App next time.
-			// But not a fatal error. Just log it.
-			logError(err);
-		}
-		try {
-			redrawAll();
-		} catch (err: any) {
-			logError(err);
 		}
 	}
 }
@@ -834,19 +834,16 @@ function redrawLoginArea(app: any) {
 }
 
 async function redrawOptionBar(app: any) {
-	let assignedCheckBox = querySelector("#assignedCheckBox") as HTMLInputElement;
-	let reloadAssignedButton = querySelector("#reloadAssignedButton");
+	let myTasksButton = querySelector("#myTasksButton");
 	let openDirButton = querySelector("#openCurrentDir");
-	if (app.User == "") {
-		assignedCheckBox.disabled = true;
-		assignedCheckBox.checked = false;
-		reloadAssignedButton.classList.add("disabled");
+	if (!app.User) {
+		myTasksButton.classList.add("disabled");
+		myTasksButton.classList.remove("on");
 		openDirButton.dataset.path = "";
 		return;
 	}
-	assignedCheckBox.disabled = false;
-	assignedCheckBox.checked = app.Options.AssignedOnly;
-	reloadAssignedButton.classList.remove("disabled");
+	myTasksButton.classList.remove("disabled");
+	myTasksButton.classList.toggle("on", app.Options.AssignedOnly);
 	await refreshOpenDirButton(openDirButton, app.Path);
 }
 
