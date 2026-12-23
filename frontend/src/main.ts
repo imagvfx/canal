@@ -108,6 +108,14 @@ window.onclick = async function(ev) {
 	if (!taskStatusButton && !closest(target, "#taskStatusPopup")) {
 		querySelector("#taskStatusPopup").classList.add("hidden");
 	}
+	if (closest(target, "#prevSiblingButton")) {
+		goSibling(-1).catch(logError);
+		return;
+	}
+	if (closest(target, "#nextSiblingButton")) {
+		goSibling(1).catch(logError);
+		return;
+	}
 	let recentsButton = closest(target, "#recentsButton");
 	if (recentsButton) {
 		let recentPaths = querySelector("#recentPaths");
@@ -913,6 +921,7 @@ async function redrawAll(): Promise<void> {
 		redrawOptionBar(app);
 		redrawTaskStatusMenu(app).catch(logError);
 		redrawCurrentEntry(app);
+		redrawSiblingButtons(app).catch(logError);
 		redrawEntryList(app);
 		// the address line shows where the selection of the list leads.
 		setCurrentPath(app);
@@ -1392,58 +1401,62 @@ async function goUp(path: string) {
 	setSelected(true);
 }
 
-// goSibling goes from a task to the next task, or to the previous one when dir is -1.
+// siblingPath returns the task next to the current one, or the previous one when dir is -1.
 // In my tasks it is the next task that was found.
 // Out of my tasks it is not a sibling in the strict sense, but the task of the same name
 // below a sibling of its parent, such as from 010/comp to 020/comp.
 // The sibling tasks of one parent are of other kinds, so the same task of the next parent is the one beside it.
-// Nothing moves at a folder, or when there is no such task.
-async function goSibling(dir: number) {
-	let app = await App.State();
+// It is "" at a folder, or when there is no such task.
+async function siblingPath(app: any, dir: number): Promise<string> {
 	let path = app.Path;
-	let target = "";
-	let elems = null;
 	if (!app.AtLeaf) {
-		return;
+		return "";
 	}
-	if (!app.Options.AssignedOnly) {
-		let toks = path.split("/");
-		let name = toks.pop();
-		let parent = toks.join("/");
-		toks.pop();
-		let grand = toks.join("/");
-		if (grand == "") {
-			grand = "/";
-		}
-		let siblings = await App.ListAllEntries(grand);
-		let i = siblings.findIndex((ent) => ent.Path == parent);
-		if (i < 0) {
-			return;
-		}
-		for (i += dir; i >= 0 && i < siblings.length; i += dir) {
-			let task = siblings[i].Path + "/" + name;
-			try {
-				await App.GetEntry(task);
-			} catch (err) {
-				// the sibling does not have the task, pass it.
-				continue;
-			}
-			target = task;
-			break;
-		}
-		if (target == "") {
-			return;
-		}
-	} else {
+	if (app.Options.AssignedOnly) {
 		let entries = await App.EntriesAt(taskListParent(path, app.Options.TaskGroupBy));
 		let i = entries.findIndex((ent) => ent.Path == path);
 		if (i < 0 || i + dir < 0 || i + dir >= entries.length) {
-			return;
+			return "";
 		}
-		target = entries[i + dir].Path;
-		if (app.TaskElements) {
-			elems = app.TaskElements[target];
+		return entries[i + dir].Path;
+	}
+	let toks = path.split("/");
+	let name = toks.pop();
+	let parent = toks.join("/");
+	toks.pop();
+	let grand = toks.join("/");
+	if (grand == "") {
+		grand = "/";
+	}
+	let siblings = await App.ListAllEntries(grand);
+	let i = siblings.findIndex((ent) => ent.Path == parent);
+	if (i < 0) {
+		return "";
+	}
+	for (i += dir; i >= 0 && i < siblings.length; i += dir) {
+		let task = siblings[i].Path + "/" + name;
+		try {
+			await App.GetEntry(task);
+		} catch (err) {
+			// the sibling does not have the task, pass it.
+			continue;
 		}
+		return task;
+	}
+	return "";
+}
+
+// goSibling goes to the task siblingPath gives.
+// Nothing moves when there is none.
+async function goSibling(dir: number) {
+	let app = await App.State();
+	let target = await siblingPath(app, dir);
+	if (target == "") {
+		return;
+	}
+	let elems = null;
+	if (app.Options.AssignedOnly && app.TaskElements) {
+		elems = app.TaskElements[target];
 	}
 	rememberPath(target);
 	try {
@@ -1456,6 +1469,20 @@ async function goSibling(dir: number) {
 	setSelected(true);
 	if (elems) {
 		selectElement(elems);
+	}
+}
+
+// redrawSiblingButtons dims the buttons that have nowhere to go.
+async function redrawSiblingButtons(app: any) {
+	let buttons: [string, number][] = [["#prevSiblingButton", -1], ["#nextSiblingButton", 1]];
+	for (let [id, dir] of buttons) {
+		let target = await siblingPath(app, dir);
+		let state = await App.State();
+		if (state.Path != app.Path) {
+			// the view moved while looking, the buttons are drawn again for the new path.
+			return;
+		}
+		querySelector(id).classList.toggle("disabled", target == "");
 	}
 }
 
