@@ -539,6 +539,14 @@ window.onkeydown = async function(ev) {
 			}).catch(logError);
 			return;
 		}
+		if (ev.code == "PageUp") {
+			goSibling(-1).catch(logError);
+			return;
+		}
+		if (ev.code == "PageDown") {
+			goSibling(1).catch(logError);
+			return;
+		}
 	}
 	let altLike = ev.altKey || ev.metaKey;
 	if (altLike) {
@@ -1382,6 +1390,88 @@ async function goUp(path: string) {
 	}
 	await redrawAll();
 	setSelected(true);
+}
+
+// goSibling goes to the next one of the same kind as the current path, or to the previous one when dir is -1.
+// At a folder it is the sibling folder, and at a task in my tasks it is the next task that was found.
+// At a task out of my tasks it is not a sibling in the strict sense, but the task of the same name
+// below a sibling of its parent, such as from 010/comp to 020/comp.
+// The sibling tasks of one parent are of other kinds, so the same task of the next parent is the one beside it.
+// Nothing moves when there is no such one.
+async function goSibling(dir: number) {
+	let app = await App.State();
+	let path = app.Path;
+	let target = "";
+	let elems = null;
+	if (app.AtLeaf && !app.Options.AssignedOnly) {
+		let toks = path.split("/");
+		let name = toks.pop();
+		let parent = toks.join("/");
+		toks.pop();
+		let grand = toks.join("/");
+		if (grand == "") {
+			grand = "/";
+		}
+		let siblings = await App.ListAllEntries(grand);
+		let i = siblings.findIndex((ent) => ent.Path == parent);
+		if (i < 0) {
+			return;
+		}
+		for (i += dir; i >= 0 && i < siblings.length; i += dir) {
+			let task = siblings[i].Path + "/" + name;
+			try {
+				await App.GetEntry(task);
+			} catch (err) {
+				// the sibling does not have the task, pass it.
+				continue;
+			}
+			target = task;
+			break;
+		}
+		if (target == "") {
+			return;
+		}
+	} else {
+		// find the list that shows the item the path is below, as goUp does, but without moving.
+		let entries: any[] = [];
+		let i = -1;
+		let at = path;
+		while (i < 0 && at != "/") {
+			let toks = at.split("/");
+			toks.pop();
+			let parent = toks.join("/");
+			if (parent == "") {
+				parent = "/";
+			}
+			if (app.Options.AssignedOnly) {
+				parent = taskListParent(at, app.Options.TaskGroupBy);
+			}
+			at = parent;
+			let under = at == "/" ? "/" : at + "/";
+			let step = under + path.slice(under.length).split("/")[0];
+			entries = await App.EntriesAt(at);
+			i = entries.findIndex((ent) => ent.Path == step || ent.Path == path);
+		}
+		if (i < 0 || i + dir < 0 || i + dir >= entries.length) {
+			return;
+		}
+		target = entries[i + dir].Path;
+		if (app.TaskElements) {
+			elems = app.TaskElements[target];
+		}
+	}
+	rememberPath(target);
+	try {
+		await App.GoTo(target);
+	} catch (err) {
+		logError(err);
+		return;
+	}
+	await redrawAll();
+	setSelected(true);
+	if (elems) {
+		selectElement(elems);
+	}
 }
 
 // goDown goes to the end of the faint path in the address line.
