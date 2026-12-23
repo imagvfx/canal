@@ -48,6 +48,7 @@ func taskSearchQuery(user string, opt Options) string {
 // SetTaskStatusFilter enables or disables status filtering for tasks, and remembers it for the next run.
 func (a *App) SetTaskStatusFilter(on bool) error {
 	a.state.Options.TaskStatusFilter = on
+	a.tasks = nil
 	value, err := json.Marshal(on)
 	if err != nil {
 		return err
@@ -58,11 +59,111 @@ func (a *App) SetTaskStatusFilter(on bool) error {
 // SetTaskStatuses sets statuses of tasks to show, and remembers them for the next run.
 func (a *App) SetTaskStatuses(stats []string) error {
 	a.state.Options.TaskStatuses = stats
+	a.tasks = nil
 	value, err := json.Marshal(stats)
 	if err != nil {
 		return err
 	}
 	return setUserData(a.host, a.session, a.user, "options.task_statuses", string(value))
+}
+
+// taskGroupDepths holds the path depth of each level the tasks can be grouped by.
+var taskGroupDepths = map[string]int{
+	"show":     1,
+	"category": 2,
+	"group":    3,
+}
+
+// SetTaskGroupBy sets how tasks are grouped by path, and remembers it for the next run.
+func (a *App) SetTaskGroupBy(groupBy string) error {
+	if taskGroupDepths[groupBy] == 0 {
+		groupBy = ""
+	}
+	a.state.Options.TaskGroupBy = groupBy
+	value, err := json.Marshal(groupBy)
+	if err != nil {
+		return err
+	}
+	return setUserData(a.host, a.session, a.user, "options.task_group_by", string(value))
+}
+
+// taskEntriesAt returns the entries to list at path while my tasks is on.
+// The tasks and the grouping come from the app, not from the arguments.
+//
+// Example:
+//
+//	for a.tasks =
+//		[/s1/shot/sq01/010/comp, /s2/shot/sq02/010/comp]
+//
+//	when a.state.Options.TaskGroupBy = ""
+//		taskEntriesAt("/")         -> [/s1/shot/sq01/010/comp, /s2/shot/sq02/010/comp]
+//		taskEntriesAt("/s1")       -> [/s1/shot/sq01/010/comp]
+//
+//	when a.state.Options.TaskGroupBy = "category"
+//		taskEntriesAt("/")         -> [/s1, /s2]
+//		taskEntriesAt("/s1")       -> [/s1/shot]
+//		taskEntriesAt("/s1/shot")  -> [/s1/shot/sq01/010/comp]
+func (a *App) taskEntriesAt(path string) ([]*forge.Entry, error) {
+	if a.tasks == nil {
+		err := a.ReloadTasks()
+		if err != nil {
+			return nil, err
+		}
+	}
+	if pathDepth(path) < taskGroupDepths[a.state.Options.TaskGroupBy] {
+		children, err := a.ListAllEntries(path)
+		if err != nil {
+			return nil, err
+		}
+		folders := make([]*forge.Entry, 0)
+		for _, c := range children {
+			under := tasksUnder(c.Path, a.tasks)
+			if len(under) > 0 {
+				folders = append(folders, c)
+			}
+		}
+		return folders, nil
+	}
+	return tasksUnder(path, a.tasks), nil
+}
+
+// pathDepth returns the number of names in a path.
+//
+// Example:
+//
+//	pathDepth("/")         -> 0
+//	pathDepth("/s1")       -> 1
+//	pathDepth("/s1/shot")  -> 2
+func pathDepth(pth string) int {
+	trimmed := strings.Trim(pth, "/")
+	if trimmed == "" {
+		return 0
+	}
+	return strings.Count(trimmed, "/") + 1
+}
+
+// tasksUnder returns the tasks below dir, at any depth.
+//
+// Example:
+//
+//	for tasks =
+//		[/s1/shot/sq01/010/comp, /s2/shot/sq02/010/comp]
+//
+//	tasksUnder("/", tasks)         -> [/s1/shot/sq01/010/comp, /s2/shot/sq02/010/comp]
+//	tasksUnder("/s1/shot", tasks)  -> [/s1/shot/sq01/010/comp]
+//	tasksUnder("/s3", tasks)       -> []
+func tasksUnder(dir string, tasks []*forge.Entry) []*forge.Entry {
+	prefix := dir + "/"
+	if dir == "/" {
+		prefix = "/"
+	}
+	under := make([]*forge.Entry, 0)
+	for _, t := range tasks {
+		if strings.HasPrefix(t.Path, prefix) {
+			under = append(under, t)
+		}
+	}
+	return under
 }
 
 // PossibleTaskStatuses returns status names that a leaf entry can have.

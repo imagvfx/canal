@@ -708,6 +708,9 @@ func (a *App) ReloadEntry() error {
 	if len(a.history) != 0 {
 		pth = a.history[a.historyIdx]
 	}
+	if a.state.Options.AssignedOnly {
+		a.tasks = nil
+	}
 	entry, err := a.GetEntry(pth)
 	if err != nil {
 		return err
@@ -726,8 +729,8 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 		return err
 	}
 	path := a.state.Path
-	showTasks := a.state.Options.AssignedOnly && path == "/"
 	atLeaf := entry.Type == a.config.LeafEntryType
+	showTasks := a.state.Options.AssignedOnly && !atLeaf
 	a.state.Entry = entry
 	a.state.AtLeaf = atLeaf
 	var parentErr error
@@ -750,8 +753,7 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 			return
 		}
 		if showTasks {
-			childErr = a.ReloadTasks()
-			entries = a.tasks
+			entries, childErr = a.taskEntriesAt(path)
 			return
 		}
 		entries, childErr = a.ListAllEntries(path)
@@ -771,7 +773,7 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 		elements = []*Elem{}
 	}
 	a.loadedEntries = entries
-	if showTasks {
+	if showTasks && pathDepth(path) >= taskGroupDepths[a.state.Options.TaskGroupBy] {
 		// Lookups on loadedEntries expect direct children of the current entry.
 		a.loadedEntries = nil
 	}
@@ -889,6 +891,8 @@ type Options struct {
 	TaskStatusFilter bool
 	// TaskStatuses limits tasks to these statuses, empty means all.
 	TaskStatuses []string
+	// TaskGroupBy groups tasks by path level ("", "show", "category", or "group").
+	TaskGroupBy string
 }
 
 func (a *App) ReloadUserData() error {
@@ -912,6 +916,14 @@ func (a *App) ReloadUserData() error {
 		err = json.Unmarshal([]byte(sec.Data["options.task_statuses"]), &stats)
 		if err == nil && stats != nil {
 			a.state.Options.TaskStatuses = stats
+		}
+	}
+	a.state.Options.TaskGroupBy = ""
+	if sec.Data["options.task_group_by"] != "" {
+		var groupBy string
+		err = json.Unmarshal([]byte(sec.Data["options.task_group_by"]), &groupBy)
+		if err == nil && taskGroupDepths[groupBy] != 0 {
+			a.state.Options.TaskGroupBy = groupBy
 		}
 	}
 	a.state.ExposedProperties = make(map[string][]string)

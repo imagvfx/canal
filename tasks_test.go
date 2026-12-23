@@ -102,6 +102,57 @@ func TestTaskSearchQuery(t *testing.T) {
 	}
 }
 
+func TestPathDepth(t *testing.T) {
+	cases := map[string]int{
+		"/":                0,
+		"/s":               1,
+		"/s/shot":          2,
+		"/s/shot/sq01":     3,
+		"/s/shot/sq01/010": 4,
+	}
+	for pth, want := range cases {
+		got := pathDepth(pth)
+		if got != want {
+			t.Fatalf("path %q: got %d, want %d", pth, got, want)
+		}
+	}
+}
+
+func TestTasksUnder(t *testing.T) {
+	tasks := entries("/s1/asset/chr/hero/mdl", "/s1/shot/sq01/010/comp", "/s1/shot/sq01/020/lit", "/s2/shot/sq02/010/comp")
+	cases := []struct {
+		dir  string
+		want []string
+	}{
+		{dir: "/", want: []string{"/s1/asset/chr/hero/mdl", "/s1/shot/sq01/010/comp", "/s1/shot/sq01/020/lit", "/s2/shot/sq02/010/comp"}},
+		{dir: "/s1/shot", want: []string{"/s1/shot/sq01/010/comp", "/s1/shot/sq01/020/lit"}},
+		{dir: "/s1/sh", want: []string{}},
+		{dir: "/s3", want: []string{}},
+	}
+	for _, c := range cases {
+		got := entryPaths(tasksUnder(c.dir, tasks))
+		if !reflect.DeepEqual(got, c.want) {
+			t.Fatalf("dir %q: got %v, want %v", c.dir, got, c.want)
+		}
+	}
+}
+
+func entries(paths ...string) []*forge.Entry {
+	ents := make([]*forge.Entry, 0, len(paths))
+	for _, p := range paths {
+		ents = append(ents, &forge.Entry{Path: p})
+	}
+	return ents
+}
+
+func entryPaths(ents []*forge.Entry) []string {
+	paths := make([]string, 0, len(ents))
+	for _, e := range ents {
+		paths = append(paths, e.Path)
+	}
+	return paths
+}
+
 func TestAncestorPaths(t *testing.T) {
 	cases := []struct {
 		path string
