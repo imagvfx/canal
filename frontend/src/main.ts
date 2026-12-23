@@ -9,10 +9,8 @@ window.onload = async function() {
 	} catch(err) {
 		logError(err);
 	}
-	let entryList = document.querySelector("#entryList") as HTMLElement;
 	let currentEntry = document.querySelector("#currentEntry") as HTMLElement;
-	let path = currentEntry.dataset.path as string;
-	entryList.dataset.oldPath = path;
+	rememberPath(currentEntry.dataset.path as string);
 }
 
 function closest(from: HTMLElement, query: string): HTMLElement {
@@ -162,6 +160,7 @@ window.onclick = async function(ev) {
 		try {
 			let path = recentPath.dataset.path as string;
 			await App.GoTo(path);
+			rememberPath(path);
 			redrawAll();
 		} catch (err) {
 			logError(err);
@@ -248,11 +247,13 @@ async function toggleMyTasks(on: boolean) {
 		console.log(err);
 	}
 	try {
+		rememberSelected();
 		if (on) {
 			await showMyTasks();
 		} else {
 			await App.ReloadEntry();
 			await redrawAll();
+			setSelected(true);
 		}
 	} catch (err) {
 		logError(err);
@@ -309,7 +310,7 @@ async function setTaskGroupBy(groupBy: string) {
 		if (app.AtLeaf) {
 			if (app.TaskPaths.includes(app.Path)) {
 				// opened from the task list, go up to its new group level.
-				entryList.dataset.oldPath = app.Path;
+				rememberPath(app.Path);
 				await App.GoTo(taskListParent(app.Path, groupBy));
 				await redrawAll();
 				setSelected(true);
@@ -319,6 +320,7 @@ async function setTaskGroupBy(groupBy: string) {
 			redrawOptionBar(app).catch(logError);
 			return;
 		}
+		rememberSelected();
 		let depth = taskGroupDepth(groupBy);
 		if (pathDepth(app.Path) > depth) {
 			await App.GoTo(pathPrefix(app.Path, depth));
@@ -326,6 +328,7 @@ async function setTaskGroupBy(groupBy: string) {
 			await App.ReloadEntry();
 		}
 		await redrawAll();
+		setSelected(true);
 	} catch (err) {
 		logError(err);
 	}
@@ -333,6 +336,7 @@ async function setTaskGroupBy(groupBy: string) {
 
 // reloadTaskView refreshes tasks at the current folder, or goes up to the task list from a leaf.
 async function reloadTaskView() {
+	rememberSelected();
 	let app = await App.State();
 	if (app.AtLeaf) {
 		await showMyTasks();
@@ -340,6 +344,7 @@ async function reloadTaskView() {
 	}
 	await App.ReloadEntry();
 	await redrawAll();
+	setSelected(true);
 }
 
 // showMyTasks searches tasks again, and shows them at the current path when the task list has it.
@@ -356,6 +361,7 @@ async function showMyTasks() {
 		await App.ReloadEntry();
 	}
 	await redrawAll();
+	setSelected(true);
 }
 
 async function openScene(scene: HTMLElement) {
@@ -365,6 +371,7 @@ async function openScene(scene: HTMLElement) {
 		let ver = scene.dataset.ver as string;
 		let prog = scene.dataset.prog as string;
 		await App.OpenScene(app.Path, elem, ver, prog);
+		rememberPath(app.Path);
 		await App.ReloadUserSetting();
 		redrawAll();
 	} catch(err) {
@@ -528,9 +535,7 @@ window.onkeydown = async function(ev) {
 			}
 			App.GoTo(path).then(async function() {
 				await redrawAll();
-				let ent = document.querySelector("#currentEntry") as HTMLElement;
-				let entryList = document.querySelector("#entryList") as HTMLElement;
-				entryList.dataset.oldPath = ent.dataset.path;
+				rememberPath(path);
 			}).catch(logError);
 			return;
 		}
@@ -568,6 +573,7 @@ window.onkeydown = async function(ev) {
 			let name = input.value as string;
 			field.classList.add("hidden");
 			App.NewElement(app.Path, name, prog).then(async function() {
+				rememberPath(app.Path);
 				await App.ReloadUserSetting();
 				await App.ReloadEntry();
 			}).then(redrawAll).catch(logError);
@@ -578,8 +584,6 @@ window.onkeydown = async function(ev) {
 
 	// keyboard navigation
 	if (ev.code == "ArrowUp") {
-		let entryList = document.querySelector("#entryList") as HTMLElement;
-		entryList.dataset.oldPath = ""
 		let items = document.querySelectorAll(".item:not(.hidden)") as NodeListOf<HTMLElement>;
 		if (!items) {
 			// there isn't any item.
@@ -605,13 +609,10 @@ window.onkeydown = async function(ev) {
 		sel.classList.add("selected");
 		showInEntryList(sel, "nearest");
 		if (!app.AtLeaf) {
-			let itemPath = sel.dataset.path as string;
-			entryList.dataset.oldPath = itemPath;
+			rememberPath(sel.dataset.path as string);
 		}
 		return;
 	} else if (ev.code == "ArrowDown") {
-		let entryList = document.querySelector("#entryList") as HTMLElement;
-		entryList.dataset.oldPath = ""
 		let items = document.querySelectorAll(".item:not(.hidden)") as NodeListOf<HTMLElement>;
 		if (items.length == 0) {
 			// there isn't any item.
@@ -637,8 +638,7 @@ window.onkeydown = async function(ev) {
 		sel.classList.add("selected");
 		showInEntryList(sel, "nearest");
 		if (!app.AtLeaf) {
-			let itemPath = sel.dataset.path as string;
-			entryList.dataset.oldPath = itemPath;
+			rememberPath(sel.dataset.path as string);
 		}
 		return;
 	} else if (ev.code == "PageUp") {
@@ -678,21 +678,16 @@ window.onkeydown = async function(ev) {
 		if (path == "/") {
 			return;
 		}
-		if (app.Options.AssignedOnly) {
-			// levels below the group level are not listed, go back to the group level.
-			let parent = taskListParent(path, app.Options.TaskGroupBy);
-			entryList.dataset.oldPath = path;
-			App.GoTo(parent).then(async function() {
-				await redrawAll();
-				setSelected(true);
-			}).catch(logError);
-			return;
-		}
+		rememberPath(path);
 		let toks = path.split("/");
 		toks.pop();
 		let parent = toks.join("/");
 		if (parent == "") {
 			parent = "/";
+		}
+		if (app.Options.AssignedOnly) {
+			// levels below the group level are not listed, go back to the group level.
+			parent = taskListParent(path, app.Options.TaskGroupBy);
 		}
 		App.GoTo(parent).then(async function() {
 			await redrawAll();
@@ -790,7 +785,6 @@ window.onkeydown = async function(ev) {
 
 function moveSelectionByPage(dir: 1 | -1, app: any) {
 	let entryList = document.querySelector("#entryList") as HTMLElement;
-	entryList.dataset.oldPath = "";
 	let items = entryList.querySelectorAll(".item:not(.hidden)") as NodeListOf<HTMLElement>;
 	if (items.length == 0) {
 		return;
@@ -858,8 +852,7 @@ function moveSelectionByPage(dir: 1 | -1, app: any) {
 	nextSel.classList.add("selected");
 	showInEntryList(nextSel, "nearest");
 	if (!app.AtLeaf) {
-		let itemPath = nextSel.dataset.path as string;
-		entryList.dataset.oldPath = itemPath;
+		rememberPath(nextSel.dataset.path as string);
 	}
 }
 
@@ -1032,6 +1025,7 @@ function setCurrentPath(app: any) {
 	root.innerText = app.Host;
 	root.classList.add("link");
 	root.onclick = async function() {
+		rememberPath(app.Path);
 		await App.GoTo("/");
 		try {
 			await redrawAll();
@@ -1052,6 +1046,7 @@ function setCurrentPath(app: any) {
 		span.classList.add("link");
 		span.innerText = t
 		span.onclick = async function() {
+			rememberPath(app.Path);
 			await App.GoTo(gotoPath);
 			try {
 				await redrawAll();
@@ -1244,40 +1239,69 @@ function showInEntryList(item: Element, block: "start" | "nearest") {
 	}
 }
 
+// pickedChild keeps the name of the child the user picked last in each folder, while the app runs.
+// It is the only memory of the selection: the list, the address line, and the keys all read it.
+let pickedChild: {[folder: string]: string} = {};
+
+// rememberPath sets the picked child of every folder on the way to the path.
+function rememberPath(path: string) {
+	let toks = path.split("/");
+	for (let i = 1; i < toks.length; i++) {
+		let folder = toks.slice(0, i).join("/");
+		if (folder == "") {
+			folder = "/";
+		}
+		pickedChild[folder] = toks[i];
+	}
+}
+
+// rememberedPath follows the picked children down from the folder, and returns where they end.
+// It is the folder itself when nothing was picked in it.
+function rememberedPath(folder: string): string {
+	let p = folder;
+	while (true) {
+		let child = pickedChild[p];
+		if (!child) {
+			break;
+		}
+		if (p == "/") {
+			p = "";
+		}
+		p = p + "/" + child;
+	}
+	return p;
+}
+
+// rememberSelected remembers the selected item, or the current path when no entry is selected.
+// It is for before an option draws the list again, as the selected item may be one the user did not pick.
+function rememberSelected() {
+	let sel = document.querySelector("#entryList .item.selected") as HTMLElement;
+	if (sel && sel.dataset.path) {
+		rememberPath(sel.dataset.path);
+		return;
+	}
+	let currentEntry = document.querySelector("#currentEntry") as HTMLElement;
+	rememberPath(currentEntry.dataset.path as string);
+}
+
+// setSelected selects the item on the path remembered for the current folder.
+// In my tasks a task is listed by its full path, so the item can be any step of that path.
+// The first item is selected instead when that item is not listed, only with fallbackSelection.
 function setSelected(fallbackSelection: boolean) {
 	let entryList = document.querySelector("#entryList") as HTMLElement;
-	let firstItem = entryList.querySelector(".item:not(.hidden)") as HTMLElement;
 	let currentEntry = document.querySelector("#currentEntry") as HTMLElement;
 	let path = currentEntry.dataset.path as string;
-	let oldPath = entryList.dataset.oldPath as string;
-	if (!oldPath) {
-		oldPath = "";
-	}
 	let sel = null;
-	if (oldPath.length > path.length && oldPath.slice(0, path.length) == path) {
-		if (path == "/") {
-			path = "";
+	let p = rememberedPath(path);
+	while (p.length > path.length) {
+		sel = entryList.querySelector(".item[data-path='" + p + "']");
+		if (sel) {
+			break;
 		}
-		let rest = oldPath.slice(path.length+1);
-		let selName = rest.split("/")[0];
-		if (selName) {
-			// don't need to reset old path
-			let selPath = path + "/" + selName;
-			sel = document.querySelector(".item[data-path='" + selPath + "']");
-			let task = document.querySelector(".item[data-path='" + oldPath + "']");
-			if (task) {
-				// tasks are listed by their full path.
-				sel = task;
-			}
-		} else {
-			// the entry might be deleted or so...
-			entryList.dataset.oldPath = path;
-		}
-	} else {
-		entryList.dataset.oldPath = path;
-		if (fallbackSelection) {
-			sel = firstItem;
-		}
+		p = p.slice(0, p.lastIndexOf("/"));
+	}
+	if (!sel && fallbackSelection) {
+		sel = entryList.querySelector(".item:not(.hidden)");
 	}
 	if (sel) {
 		sel.classList.add("selected");
@@ -1289,6 +1313,7 @@ function setSelected(fallbackSelection: boolean) {
 }
 
 async function onclickElement(div: HTMLElement, fallbackSelection: boolean) {
+	rememberPath(div.dataset.path as string);
 	await App.GoTo(div.dataset.path as string);
 	try {
 		await redrawAll();
