@@ -54,7 +54,7 @@ type App struct {
 	loginCancel   context.CancelFunc
 	history       []string
 	historyIdx    int
-	assigned      []*forge.Entry
+	tasks         []*forge.Entry
 	loadedEntries []*forge.Entry
 	entrySorters  map[string]Sorter
 }
@@ -130,7 +130,7 @@ func (a *App) ReloadBase(force bool) error {
 	var globalsErr error
 	var settingErr error
 	var dataErr error
-	var assignedErr error
+	var tasksErr error
 	var wg sync.WaitGroup
 	wg.Add(4)
 	go func() {
@@ -147,7 +147,7 @@ func (a *App) ReloadBase(force bool) error {
 	}()
 	go func() {
 		defer wg.Done()
-		assignedErr = a.ReloadAssigned()
+		tasksErr = a.ReloadTasks()
 	}()
 	wg.Wait()
 	if globalsErr != nil {
@@ -159,8 +159,8 @@ func (a *App) ReloadBase(force bool) error {
 	if dataErr != nil {
 		return fmt.Errorf("user data: %v", dataErr)
 	}
-	if assignedErr != nil {
-		return fmt.Errorf("search assigned: %v", assignedErr)
+	if tasksErr != nil {
+		return fmt.Errorf("tasks: %v", tasksErr)
 	}
 	a.state.baseLoaded = true
 	return nil
@@ -362,21 +362,24 @@ func (a *App) StatusColor(entType, stat string) string {
 
 type State struct {
 	// Loaded indicates whether last ReloadBase was successful.
-	baseLoaded        bool
-	Host              string
-	User              *forge.User
-	Programs          []string
-	LegacyPrograms    []string
-	ProgramsInUse     []string
-	RecentPaths       []string
-	Path              string
-	AtLeaf            bool
-	Entries           []*forge.Entry
-	Elements          []*Elem
-	Entry             *forge.Entry
-	ParentEntries     []*forge.Entry
-	Dir               string
-	DirExists         bool
+	baseLoaded     bool
+	Host           string
+	User           *forge.User
+	Programs       []string
+	LegacyPrograms []string
+	ProgramsInUse  []string
+	RecentPaths    []string
+	Path           string
+	AtLeaf         bool
+	Entries        []*forge.Entry
+	Elements       []*Elem
+	Entry          *forge.Entry
+	ParentEntries  []*forge.Entry
+	Dir            string
+	DirExists      bool
+	TaskPaths      []string
+	// TaskElements holds names of assigned elements by path of their task.
+	TaskElements      map[string][]string
 	Options           Options
 	ExposedProperties map[string][]string
 }
@@ -396,6 +399,8 @@ func (a *App) newState() *State {
 		Entries:           make([]*forge.Entry, 0),
 		Elements:          make([]*Elem, 0),
 		ParentEntries:     make([]*forge.Entry, 0),
+		TaskPaths:         make([]string, 0),
+		TaskElements:      make(map[string][]string),
 		ExposedProperties: make(map[string][]string),
 	}
 }
@@ -512,6 +517,7 @@ func (a *App) GoForward() error {
 }
 
 // SetAssignedOnly set assignedOnly option enabled/disabled.
+// When enabled, the root shows tasks of the user instead of its sub entries.
 func (a *App) SetAssignedOnly(only bool) error {
 	a.state.Options.AssignedOnly = only
 	value, err := json.Marshal(only)
@@ -523,32 +529,6 @@ func (a *App) SetAssignedOnly(only bool) error {
 		return err
 	}
 	return nil
-}
-
-// ListEntries shows sub entries of an entry,
-// it shows only paths to assigned entries when the options is enabled.
-func (a *App) ListEntries(path string) ([]*forge.Entry, error) {
-	subs, err := a.ListAllEntries(path)
-	if err != nil {
-		return nil, err
-	}
-	vis := make(map[string]bool)
-	if a.state.Options.AssignedOnly {
-		paths := a.subAssigned(path)
-		for _, p := range paths {
-			vis[p] = true
-		}
-	}
-	ents := make([]*forge.Entry, 0, len(subs))
-	for _, e := range subs {
-		if a.state.Options.AssignedOnly {
-			if !vis[e.Path] {
-				continue
-			}
-		}
-		ents = append(ents, e)
-	}
-	return ents, nil
 }
 
 // ListAllEntries shows all sub entries of an entry.
@@ -645,31 +625,6 @@ func (a *App) makeEntrySorters(entryPageSortProperty map[string]string) map[stri
 	return sorters
 }
 
-// subAssigned returns sub entry paths to assigned entries only.
-func (a *App) subAssigned(path string) []string {
-	dir := strings.TrimSuffix(path, "/")
-	subs := make(map[string]bool)
-	for _, e := range a.assigned {
-		pth := strings.TrimSuffix(e.Path, "/")
-		if e.Path == dir {
-			continue
-		}
-		if !strings.HasPrefix(pth, dir+"/") {
-			continue
-		}
-		rest := strings.TrimPrefix(pth, dir+"/")
-		toks := strings.SplitN(rest, "/", 2)
-		sub := toks[0]
-		subs[sub] = true
-	}
-	paths := make([]string, 0)
-	for sub := range subs {
-		paths = append(paths, dir+"/"+sub)
-	}
-	sort.Strings(paths)
-	return paths
-}
-
 // ParentEntries get parent entries of an entry.
 func (a *App) ParentEntries(path string) ([]*forge.Entry, error) {
 	parents, err := parentEntries(a.host, a.session, path)
@@ -677,17 +632,6 @@ func (a *App) ParentEntries(path string) ([]*forge.Entry, error) {
 		return nil, err
 	}
 	return parents, nil
-}
-
-// ReloadAssigned searches entries from host those have logged in user as assignee.
-func (a *App) ReloadAssigned() error {
-	query := "assignee=" + a.user
-	ents, err := searchEntries(a.host, a.session, query)
-	if err != nil {
-		return err
-	}
-	a.assigned = ents
-	return nil
 }
 
 // SessionInfo is a session info of logged in user.
@@ -780,6 +724,7 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 		return err
 	}
 	path := a.state.Path
+	showTasks := a.state.Options.AssignedOnly && path == "/"
 	atLeaf := entry.Type == a.config.LeafEntryType
 	a.state.Entry = entry
 	a.state.AtLeaf = atLeaf
@@ -802,7 +747,12 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 			elements, childErr = a.ListElements(path)
 			return
 		}
-		entries, childErr = a.ListEntries(path)
+		if showTasks {
+			childErr = a.ReloadTasks()
+			entries = a.tasks
+			return
+		}
+		entries, childErr = a.ListAllEntries(path)
 	}()
 	wg.Wait()
 	if parentErr != nil {
@@ -819,6 +769,10 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 		elements = []*Elem{}
 	}
 	a.loadedEntries = entries
+	if showTasks {
+		// Lookups on loadedEntries expect direct children of the current entry.
+		a.loadedEntries = nil
+	}
 	slimEntries := make([]*forge.Entry, len(entries))
 	for i, e := range entries {
 		slimEntries[i] = &forge.Entry{
@@ -1006,7 +960,7 @@ func (a *App) addRecentPath(path string) error {
 
 // Logout forgets session info of latest logged in user.
 func (a *App) Logout() error {
-	a.assigned = nil
+	a.tasks = nil
 	a.state = a.newState()
 	err := a.removeSession()
 	if err != nil {

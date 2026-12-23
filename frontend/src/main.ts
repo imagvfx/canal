@@ -85,10 +85,10 @@ window.onclick = async function(ev) {
 		let app = await App.State();
 		App.OpenURL(app.Path).catch(logError);
 	}
-	let reloadAssignedButton = closest(target, "#reloadAssignedButton");
-	if (reloadAssignedButton) {
-		if (!reloadAssignedButton.classList.contains("disabled")) {
-			App.ReloadAssigned().then(redrawAll).catch(logError);
+	let myTasksButton = closest(target, "#myTasksButton");
+	if (myTasksButton) {
+		if (!myTasksButton.classList.contains("disabled")) {
+			toggleMyTasks(!myTasksButton.classList.contains("on"));
 		}
 	}
 	let recentsButton = closest(target, "#recentsButton");
@@ -219,6 +219,38 @@ window.onmouseover = async function(ev) {
 	}
 }
 
+// toggleMyTasks turns my tasks on or off and shows the list of the new mode.
+async function toggleMyTasks(on: boolean) {
+	try {
+		await App.SetAssignedOnly(on);
+	} catch (err) {
+		// The option may not be restored when user run the App next time.
+		// But not a fatal error. Just log it.
+		console.log(err);
+	}
+	try {
+		if (on) {
+			await showMyTasks();
+		} else {
+			await App.ReloadEntry();
+			await redrawAll();
+		}
+	} catch (err) {
+		logError(err);
+	}
+}
+
+// showMyTasks goes to the root, where tasks are listed, and searches them again.
+async function showMyTasks() {
+	let app = await App.State();
+	if (app.Path == "/") {
+		await App.ReloadEntry();
+	} else {
+		await App.GoTo("/");
+	}
+	await redrawAll();
+}
+
 async function openScene(scene: HTMLElement) {
 	try {
 		let app = await App.State();
@@ -318,23 +350,6 @@ window.onchange = async function(ev) {
 		let select = availableProgramSelect as HTMLInputElement;
 		if (select.value != "") {
 			console.log(select.value);
-		}
-	}
-	let assignedCheckBox = closest(target, "#assignedCheckBox");
-	if (assignedCheckBox) {
-		try {
-			let checkbox = assignedCheckBox as HTMLInputElement;
-			await App.SetAssignedOnly(checkbox.checked);
-			await App.ReloadEntry();
-		} catch (err) {
-			// The option may not be restored whenuser run the App next time.
-			// But not a fatal error. Just log it.
-			logError(err);
-		}
-		try {
-			redrawAll();
-		} catch (err: any) {
-			logError(err);
 		}
 	}
 }
@@ -546,6 +561,15 @@ window.onkeydown = async function(ev) {
 		if (path == "/") {
 			return;
 		}
+		if (app.Options.AssignedOnly && app.TaskPaths.includes(path)) {
+			// opened from the task list, go back there.
+			entryList.dataset.oldPath = path;
+			App.GoTo("/").then(async function() {
+				await redrawAll();
+				setSelected(true);
+			}).catch(logError);
+			return;
+		}
 		let toks = path.split("/");
 		toks.pop();
 		let parent = toks.join("/");
@@ -574,8 +598,7 @@ window.onkeydown = async function(ev) {
 				}
 				return;
 			}
-			await onclickElement(sel);
-			setSelected(true);
+			await onclickElement(sel, true);
 		}
 		return;
 	} else if (ev.code == "Enter" || ev.code == "NumpadEnter") {
@@ -587,8 +610,7 @@ window.onkeydown = async function(ev) {
 				openScene(sel);
 				return;
 			}
-			await onclickElement(sel);
-			setSelected(true);
+			await onclickElement(sel, true);
 		}
 		return;
 	}
@@ -812,19 +834,16 @@ function redrawLoginArea(app: any) {
 }
 
 async function redrawOptionBar(app: any) {
-	let assignedCheckBox = querySelector("#assignedCheckBox") as HTMLInputElement;
-	let reloadAssignedButton = querySelector("#reloadAssignedButton");
+	let myTasksButton = querySelector("#myTasksButton");
 	let openDirButton = querySelector("#openCurrentDir");
-	if (app.User == "") {
-		assignedCheckBox.disabled = true;
-		assignedCheckBox.checked = false;
-		reloadAssignedButton.classList.add("disabled");
+	if (!app.User) {
+		myTasksButton.classList.add("disabled");
+		myTasksButton.classList.remove("on");
 		openDirButton.dataset.path = "";
 		return;
 	}
-	assignedCheckBox.disabled = false;
-	assignedCheckBox.checked = app.Options.AssignedOnly;
-	reloadAssignedButton.classList.remove("disabled");
+	myTasksButton.classList.remove("disabled");
+	myTasksButton.classList.toggle("on", app.Options.AssignedOnly);
 	await refreshOpenDirButton(openDirButton, app.Path);
 }
 
@@ -946,12 +965,21 @@ function redrawEntryList(app: any) {
 			let thumbEl = document.createElement("img") as HTMLImageElement;
 			thumbEl.classList.add("thumbnail");
 			div.append(thumbEl);
-			div.append(document.createTextNode(ent.Name));
+			let label = ent.Name;
+			if (app.Options.AssignedOnly && app.Path == "/") {
+				// tasks can be at any depth, show where they are.
+				label = ent.Path.slice(1);
+				let elems = app.TaskElements[ent.Path];
+				if (elems) {
+					label += " › " + elems.join(", ");
+					div.dataset.taskElems = elems.join(" ");
+				}
+			}
+			div.append(document.createTextNode(label));
 			div.dataset.path = ent.Path;
 			div.dataset.thumbPath = ent.Path;
 			div.onclick = async function() {
-				await onclickElement(div);
-				setSelected(false);
+				await onclickElement(div, false);
 			}
 			children.push(div);
 		}
@@ -1008,6 +1036,11 @@ function setSelected(fallbackSelection: boolean) {
 			// don't need to reset old path
 			let selPath = path + "/" + selName;
 			sel = document.querySelector(".item[data-path='" + selPath + "']");
+			let task = document.querySelector(".item[data-path='" + oldPath + "']");
+			if (task) {
+				// tasks are listed by their full path.
+				sel = task;
+			}
 		} else {
 			// the entry might be deleted or so...
 			entryList.dataset.oldPath = path;
@@ -1027,12 +1060,36 @@ function setSelected(fallbackSelection: boolean) {
 	}
 }
 
-async function onclickElement(div: HTMLElement) {
+async function onclickElement(div: HTMLElement, fallbackSelection: boolean) {
 	await App.GoTo(div.dataset.path as string);
 	try {
 		await redrawAll();
 	} catch (err) {
 		logError(err);
+	}
+	setSelected(fallbackSelection);
+	let taskElems = div.dataset.taskElems;
+	if (taskElems) {
+		selectElement(taskElems.split(" "));
+	}
+}
+
+// selectElement selects the first scene that belongs to one of the elements.
+function selectElement(elems: string[]) {
+	let scenes = querySelectorAll("#entryList .scene.latest");
+	for (let scene of Array.from(scenes)) {
+		// the main element doesn't have a name in scene files.
+		let elem = scene.dataset.elem || "main";
+		if (!elems.includes(elem)) {
+			continue;
+		}
+		let sel = document.querySelector("#entryList .item.selected");
+		if (sel) {
+			sel.classList.remove("selected");
+		}
+		scene.classList.add("selected");
+		scene.scrollIntoView({block: "nearest"});
+		return;
 	}
 }
 
