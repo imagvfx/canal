@@ -787,6 +787,14 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 			CreatedAt:    e.CreatedAt,
 			UpdatedAt:    e.UpdatedAt,
 			HasThumbnail: e.HasThumbnail,
+			Property:     make(map[string]*forge.Property),
+		}
+		// the entry list draws the status, and needs only these.
+		for _, name := range []string{"status", "temp_status"} {
+			prop := e.Property[name]
+			if prop != nil {
+				slimEntries[i].Property[name] = prop
+			}
 		}
 	}
 	a.state.Entries = slimEntries
