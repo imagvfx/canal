@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 
@@ -13,7 +14,8 @@ const maxPathsPerSearch = 500
 // ReloadTasks searches entries assigned to the logged in user from the whole tree.
 // Entries below a leaf entry are replaced with the leaf, as the app cannot go deeper.
 func (a *App) ReloadTasks() error {
-	ents, err := searchEntries(a.host, a.session, "assignee="+a.user)
+	query := taskSearchQuery(a.user, a.state.Options)
+	ents, err := searchEntries(a.host, a.session, query)
 	if err != nil {
 		return err
 	}
@@ -32,6 +34,61 @@ func (a *App) ReloadTasks() error {
 	a.state.TaskPaths = paths
 	a.state.TaskElements = elems
 	return nil
+}
+
+// taskSearchQuery builds the search query for a user's tasks.
+func taskSearchQuery(user string, opt Options) string {
+	query := "assignee=" + user
+	if opt.TaskStatusFilter && len(opt.TaskStatuses) != 0 {
+		query += " status=" + strings.Join(opt.TaskStatuses, ",")
+	}
+	return query
+}
+
+// SetTaskStatusFilter enables or disables status filtering for tasks, and remembers it for the next run.
+func (a *App) SetTaskStatusFilter(on bool) error {
+	a.state.Options.TaskStatusFilter = on
+	value, err := json.Marshal(on)
+	if err != nil {
+		return err
+	}
+	return setUserData(a.host, a.session, a.user, "options.task_status_filter", string(value))
+}
+
+// SetTaskStatuses sets statuses of tasks to show, and remembers them for the next run.
+func (a *App) SetTaskStatuses(stats []string) error {
+	a.state.Options.TaskStatuses = stats
+	value, err := json.Marshal(stats)
+	if err != nil {
+		return err
+	}
+	return setUserData(a.host, a.session, a.user, "options.task_statuses", string(value))
+}
+
+// PossibleTaskStatuses returns status names that a leaf entry can have.
+func (a *App) PossibleTaskStatuses() []string {
+	names := make([]string, 0)
+	possible := a.Global(a.config.LeafEntryType, "possible_status")
+	if possible != nil {
+		for _, s := range strings.Fields(possible.Value) {
+			name, _, _ := strings.Cut(s, ":")
+			if name != "" {
+				names = append(names, name)
+			}
+		}
+	}
+	// A picked status may be gone from the host, keep it so user can turn it off.
+	for _, s := range a.state.Options.TaskStatuses {
+		if !slices.Contains(names, s) {
+			names = append(names, s)
+		}
+	}
+	return names
+}
+
+// TaskStatusColor returns the color of a status of a leaf entry.
+func (a *App) TaskStatusColor(stat string) string {
+	return a.StatusColor(a.config.LeafEntryType, stat)
 }
 
 // ancestorLeaves finds the leaf type entries among the ancestors of the given entries.

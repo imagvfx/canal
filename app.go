@@ -132,7 +132,7 @@ func (a *App) ReloadBase(force bool) error {
 	var dataErr error
 	var tasksErr error
 	var wg sync.WaitGroup
-	wg.Add(4)
+	wg.Add(3)
 	go func() {
 		defer wg.Done()
 		globalsErr = a.ReloadGlobals()
@@ -144,9 +144,10 @@ func (a *App) ReloadBase(force bool) error {
 	go func() {
 		defer wg.Done()
 		dataErr = a.ReloadUserData()
-	}()
-	go func() {
-		defer wg.Done()
+		if dataErr != nil {
+			return
+		}
+		// Tasks depend on the options in the user data.
 		tasksErr = a.ReloadTasks()
 	}()
 	wg.Wait()
@@ -399,6 +400,7 @@ func (a *App) newState() *State {
 		Entries:           make([]*forge.Entry, 0),
 		Elements:          make([]*Elem, 0),
 		ParentEntries:     make([]*forge.Entry, 0),
+		Options:           Options{TaskStatuses: make([]string, 0)},
 		TaskPaths:         make([]string, 0),
 		TaskElements:      make(map[string][]string),
 		ExposedProperties: make(map[string][]string),
@@ -883,6 +885,10 @@ func (a *App) removeSession() error {
 // Note that options those are closely related with the user will remembered by host instead.
 type Options struct {
 	AssignedOnly bool
+	// TaskStatusFilter enables filtering tasks by TaskStatuses.
+	TaskStatusFilter bool
+	// TaskStatuses limits tasks to these statuses, empty means all.
+	TaskStatuses []string
 }
 
 func (a *App) ReloadUserData() error {
@@ -894,6 +900,19 @@ func (a *App) ReloadUserData() error {
 	if err != nil {
 		// Empty or invalid data. Set the default value.
 		a.state.Options.AssignedOnly = false
+	}
+	err = json.Unmarshal([]byte(sec.Data["options.task_status_filter"]), &a.state.Options.TaskStatusFilter)
+	if err != nil {
+		// Empty or invalid data. Set the default value.
+		a.state.Options.TaskStatusFilter = false
+	}
+	a.state.Options.TaskStatuses = make([]string, 0)
+	if sec.Data["options.task_statuses"] != "" {
+		var stats []string
+		err = json.Unmarshal([]byte(sec.Data["options.task_statuses"]), &stats)
+		if err == nil && stats != nil {
+			a.state.Options.TaskStatuses = stats
+		}
 	}
 	a.state.ExposedProperties = make(map[string][]string)
 	for key, data := range sec.Data {
