@@ -610,6 +610,7 @@ window.onkeydown = async function(ev) {
 		showInEntryList(sel, "nearest");
 		if (!app.AtLeaf) {
 			rememberPath(sel.dataset.path as string);
+			redrawPathTrail();
 		}
 		return;
 	} else if (ev.code == "ArrowDown") {
@@ -639,6 +640,7 @@ window.onkeydown = async function(ev) {
 		showInEntryList(sel, "nearest");
 		if (!app.AtLeaf) {
 			rememberPath(sel.dataset.path as string);
+			redrawPathTrail();
 		}
 		return;
 	} else if (ev.code == "PageUp") {
@@ -679,20 +681,7 @@ window.onkeydown = async function(ev) {
 			return;
 		}
 		rememberPath(path);
-		let toks = path.split("/");
-		toks.pop();
-		let parent = toks.join("/");
-		if (parent == "") {
-			parent = "/";
-		}
-		if (app.Options.AssignedOnly) {
-			// levels below the group level are not listed, go back to the group level.
-			parent = taskListParent(path, app.Options.TaskGroupBy);
-		}
-		App.GoTo(parent).then(async function() {
-			await redrawAll();
-			setSelected(true);
-		}).catch(logError);
+		goUp(path).catch(logError);
 		return;
 	} else if (ev.code == "ArrowRight") {
 		let entryList = document.querySelector("#entryList") as HTMLElement;
@@ -712,7 +701,9 @@ window.onkeydown = async function(ev) {
 				return;
 			}
 			await onclickElement(sel, true);
+			return;
 		}
+		await goBack(app);
 		return;
 	} else if (ev.code == "Enter" || ev.code == "NumpadEnter") {
 		let entryList = document.querySelector("#entryList") as HTMLElement;
@@ -724,7 +715,9 @@ window.onkeydown = async function(ev) {
 				return;
 			}
 			await onclickElement(sel, true);
+			return;
 		}
+		await goBack(app);
 		return;
 	}
 
@@ -774,6 +767,7 @@ window.onkeydown = async function(ev) {
 			if (sel) {
 				showInEntryList(sel, "start");
 			}
+			redrawPathTrail();
 			if (search != "") {
 				log("searching: " + search);
 			} else {
@@ -853,6 +847,7 @@ function moveSelectionByPage(dir: 1 | -1, app: any) {
 	showInEntryList(nextSel, "nearest");
 	if (!app.AtLeaf) {
 		rememberPath(nextSel.dataset.path as string);
+		redrawPathTrail();
 	}
 }
 
@@ -909,9 +904,10 @@ async function redrawAll(): Promise<void> {
 		redrawLoginArea(app);
 		redrawOptionBar(app);
 		redrawTaskStatusMenu(app).catch(logError);
-		setCurrentPath(app);
 		redrawCurrentEntry(app);
 		redrawEntryList(app);
+		// the address line shows where the selection of the list leads.
+		setCurrentPath(app);
 		redrawInfoArea(app).catch(logError);
 		redrawProgramsBar(app);
 		redrawRecentPaths(app);
@@ -1015,9 +1011,43 @@ async function redrawTaskStatusMenu(app: any) {
 	}
 }
 
+// leadPath returns the path the right key would follow from the selection.
+// It is the remembered path below the selected item, or below the current path when nothing is selected.
+// It is "" when the right key leads nowhere.
+function leadPath(app: any): string {
+	let entryList = document.querySelector("#entryList") as HTMLElement;
+	let sel = entryList.querySelector(".item.selected:not(.hidden)") as HTMLElement;
+	if (sel) {
+		if (!sel.dataset.path) {
+			// a scene.
+			return "";
+		}
+		return rememberedPath(sel.dataset.path);
+	}
+	let lead = rememberedPath(app.Path);
+	if (lead == app.Path) {
+		return "";
+	}
+	return lead;
+}
+
+// redrawPathTrail draws the address line again, after the selection changed.
+function redrawPathTrail() {
+	if (!currentApp) {
+		return;
+	}
+	setCurrentPath(currentApp);
+}
+
+// setCurrentPath draws the current path in the address line, as links to each part.
+// The path the right key would follow from the selection comes after it in a faint color.
 function setCurrentPath(app: any) {
 	let currentPath = querySelector("#currentPath");
 	let children = [];
+	let under = app.Path + "/";
+	if (app.Path == "/") {
+		under = "/";
+	}
 	let goto = ""
 	let toks = app.Path.split("/").slice(1);
 	let root = document.createElement("span");
@@ -1052,6 +1082,39 @@ function setCurrentPath(app: any) {
 				await redrawAll();
 			} catch (err: any) {
 				logError(err);
+			}
+			setSelected(false);
+		}
+		children.push(span)
+	}
+	let trailToks: string[] = [];
+	let lead = leadPath(app);
+	if (lead.startsWith(under)) {
+		trailToks = lead.slice(under.length).split("/");
+	}
+	let trailGoto = under.slice(0, -1);
+	for (let i = 0; i < trailToks.length; i++) {
+		let t = trailToks[i];
+		let gotoPath = trailGoto + "/" + t;
+		trailGoto = gotoPath;
+		if (app.Path != "/" || i != 0) {
+			// the root already ends with a slash.
+			let slash = document.createElement("span");
+			slash.innerText = "/"
+			slash.classList.add("link", "trail");
+			children.push(slash)
+		}
+		let span = document.createElement("span");
+		span.classList.add("link", "trail");
+		span.innerText = t
+		span.onclick = async function() {
+			try {
+				await App.GoTo(gotoPath);
+				await redrawAll();
+			} catch (err: any) {
+				// the path comes from memory, the entry might be gone.
+				logError(err);
+				return;
 			}
 			setSelected(false);
 		}
@@ -1284,15 +1347,80 @@ function rememberSelected() {
 	rememberPath(currentEntry.dataset.path as string);
 }
 
+// goUp goes up from the path and selects the item it came from.
+// It keeps going up while that item is not listed, so the view does not stop with nothing selected.
+// The folders it passes are not drawn.
+async function goUp(path: string) {
+	let app = await App.State();
+	let at = path;
+	while (at != "/") {
+		let toks = at.split("/");
+		toks.pop();
+		let parent = toks.join("/");
+		if (parent == "") {
+			parent = "/";
+		}
+		if (app.Options.AssignedOnly) {
+			// levels below the group level are not listed, go back to the group level.
+			parent = taskListParent(at, app.Options.TaskGroupBy);
+		}
+		await App.GoTo(parent);
+		at = parent;
+		let under = at == "/" ? "/" : at + "/";
+		let step = under + path.slice(under.length).split("/")[0];
+		let state = await App.State();
+		let listed = false;
+		for (let ent of state.Entries) {
+			if (ent.Path == step || ent.Path == path) {
+				listed = true;
+				break;
+			}
+		}
+		if (listed) {
+			break;
+		}
+	}
+	await redrawAll();
+	setSelected(true);
+}
+
+// goBack goes to the end of the faint path in the address line.
+// It is for when the item on the remembered path is not listed, so nothing is selected.
+// It does not stop on the way, as the next item might not be listed there either.
+async function goBack(app: any) {
+	let target = leadPath(app);
+	if (target == "") {
+		return;
+	}
+	try {
+		await App.GoTo(target);
+	} catch (err) {
+		// the entry might be gone. keep the remembered path, the down key ends this.
+		logError(err);
+		return;
+	}
+	await redrawAll();
+	setSelected(true);
+}
+
+// selectedAt is the path setSelected ran for last, to know whether the view moved since then.
+let selectedAt = "";
+
 // setSelected selects the item on the path remembered for the current folder.
 // In my tasks a task is listed by its full path, so the item can be any step of that path.
-// The first item is selected instead when that item is not listed, only with fallbackSelection.
+// When that item is not listed, nothing is selected after the view moved,
+// so the right key can still go along the path.
+// The first item is selected instead when the same folder was drawn again, or when nothing is remembered.
+// Without fallbackSelection the first item is never selected.
 function setSelected(fallbackSelection: boolean) {
 	let entryList = document.querySelector("#entryList") as HTMLElement;
 	let currentEntry = document.querySelector("#currentEntry") as HTMLElement;
 	let path = currentEntry.dataset.path as string;
+	let moved = path != selectedAt;
+	selectedAt = path;
 	let sel = null;
-	let p = rememberedPath(path);
+	let remembered = rememberedPath(path);
+	let p = remembered;
 	while (p.length > path.length) {
 		sel = entryList.querySelector(".item[data-path='" + p + "']");
 		if (sel) {
@@ -1301,7 +1429,9 @@ function setSelected(fallbackSelection: boolean) {
 		p = p.slice(0, p.lastIndexOf("/"));
 	}
 	if (!sel && fallbackSelection) {
-		sel = entryList.querySelector(".item:not(.hidden)");
+		if (remembered == path || !moved) {
+			sel = entryList.querySelector(".item:not(.hidden)");
+		}
 	}
 	if (sel) {
 		sel.classList.add("selected");
@@ -1310,11 +1440,17 @@ function setSelected(fallbackSelection: boolean) {
 		entryList.scrollTop -= 70;
 		showInEntryList(sel, "nearest");
 	}
+	redrawPathTrail();
 }
 
 async function onclickElement(div: HTMLElement, fallbackSelection: boolean) {
 	rememberPath(div.dataset.path as string);
-	await App.GoTo(div.dataset.path as string);
+	try {
+		await App.GoTo(div.dataset.path as string);
+	} catch (err) {
+		logError(err);
+		return;
+	}
 	try {
 		await redrawAll();
 	} catch (err) {
