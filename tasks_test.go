@@ -76,6 +76,32 @@ func TestFoldIntoLeaves(t *testing.T) {
 	}
 }
 
+func TestTaskSearchQuery(t *testing.T) {
+	cases := []struct {
+		opt  Options
+		want string
+	}{
+		{
+			opt:  Options{TaskStatusFilter: false, TaskStatuses: []string{"wip"}},
+			want: "assignee=alice",
+		},
+		{
+			opt:  Options{TaskStatusFilter: true},
+			want: "assignee=alice",
+		},
+		{
+			opt:  Options{TaskStatusFilter: true, TaskStatuses: []string{"wip", "retake"}},
+			want: "assignee=alice status=wip,retake",
+		},
+	}
+	for _, c := range cases {
+		got := taskSearchQuery("alice", c.opt)
+		if got != c.want {
+			t.Fatalf("opt %+v: got %q, want %q", c.opt, got, c.want)
+		}
+	}
+}
+
 func TestAncestorPaths(t *testing.T) {
 	cases := []struct {
 		path string
