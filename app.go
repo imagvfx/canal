@@ -544,8 +544,11 @@ func (a *App) ListAllEntries(path string) ([]*forge.Entry, error) {
 }
 
 // sortEntries sorts entries by their type, then by the sort property of that type.
+// It is the order forge lists entries in.
+// An entry without a value comes last in both directions,
+// and entries with the same value come in the order of their names.
 func sortEntries(ents []*forge.Entry, sorters map[string]Sorter) {
-	sort.Slice(ents, func(i, j int) bool {
+	sort.SliceStable(ents, func(i, j int) bool {
 		cmp := strings.Compare(ents[i].Type, ents[j].Type)
 		if cmp != 0 {
 			return cmp < 0
@@ -561,14 +564,15 @@ func sortEntries(ents []*forge.Entry, sorters map[string]Sorter) {
 				return 0
 			}
 			ip := ents[i].Property[prop]
-			jp := ents[j].Property[prop]
 			if ip == nil {
 				return -1
 			}
+			jp := ents[j].Property[prop]
 			if jp == nil {
 				return 1
 			}
-			cmp = strings.Compare(ip.Type, jp.Type)
+			// properties of the same name can still differ in type.
+			cmp := dir * strings.Compare(ip.Type, jp.Type)
 			if cmp != 0 {
 				return cmp
 			}
@@ -579,31 +583,19 @@ func sortEntries(ents []*forge.Entry, sorters map[string]Sorter) {
 				cmp--
 			}
 			if cmp != 0 {
-				// non-existing value shouldn't take priority over existing value.
-				dir = 1
 				return cmp
 			}
-			if ip.Type == "int" {
-				iv, _ := strconv.Atoi(ip.Value)
-				jv, _ := strconv.Atoi(jp.Value)
-				if iv < jv {
-					return -1
-				}
-				if iv > jv {
-					return 1
-				}
-				return 0
+			cmp = dir * forge.CompareProperty(ip.Type, ip.Value, jp.Value)
+			if cmp != 0 {
+				return cmp
 			}
-			return strings.Compare(ip.Value, jp.Value)
+			return strings.Compare(ents[i].Name(), ents[j].Name())
 		}()
 		if cmp != 0 {
-			return dir*cmp < 0
+			return cmp < 0
 		}
-		cmp = strings.Compare(ents[i].Name(), ents[j].Name())
-		if cmp != 0 {
-			return dir*cmp < 0
-		}
-		return true
+		cmp = dir * strings.Compare(ents[i].Path, ents[j].Path)
+		return cmp < 0
 	})
 }
 
