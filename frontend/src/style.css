@@ -188,7 +188,8 @@ body {
     visibility: visible;
 }
 
-#taskGroupBy {
+#taskGroupBy,
+#taskSort {
     margin-left: 0.15rem;
     padding: 0 1.35rem 0 0.45rem;
     font-size: 0.8rem;
@@ -206,7 +207,14 @@ body {
     background-position: right 0.45rem center;
 }
 
-#taskGroupBy:not(.disabled):hover {
+/* a fixed width keeps the menu in place whatever property is chosen. */
+#taskSort {
+    width: 7rem;
+    text-overflow: ellipsis;
+}
+
+#taskGroupBy:not(.disabled):hover,
+#taskSort:not(.disabled):hover {
     background-color: #fff;
 }
 

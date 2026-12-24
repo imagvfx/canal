@@ -331,6 +331,20 @@ async function setTaskGroupBy(groupBy: string) {
 	}
 }
 
+// setTaskSort changes the property the tasks are sorted by.
+// They are sorted by path when no property comes with the direction.
+async function setTaskSort(prop: string) {
+	try {
+		rememberSelected();
+		await App.SetTaskSort(prop);
+		await App.ReloadEntry();
+		await redrawAll();
+		setSelected(true);
+	} catch (err) {
+		logError(err);
+	}
+}
+
 // reloadTaskView refreshes tasks at the current folder, or goes up to the task list from a leaf.
 async function reloadTaskView() {
 	rememberSelected();
@@ -460,6 +474,12 @@ window.onchange = async function(ev) {
 	if (taskGroupBy) {
 		taskGroupBy.blur();
 		setTaskGroupBy(taskGroupBy.value);
+		return;
+	}
+	let taskSort = closest(target, "#taskSort") as HTMLSelectElement;
+	if (taskSort) {
+		taskSort.blur();
+		setTaskSort("+" + taskSort.value);
 		return;
 	}
 
@@ -950,12 +970,15 @@ function redrawLoginArea(app: any) {
 async function redrawOptionBar(app: any) {
 	let myTasksButton = querySelector("#myTasksButton");
 	let taskGroupBy = querySelector("#taskGroupBy") as HTMLSelectElement;
+	let taskSort = querySelector("#taskSort") as HTMLSelectElement;
 	let openDirButton = querySelector("#openCurrentDir");
 	if (!app.User) {
 		myTasksButton.classList.add("disabled");
 		myTasksButton.classList.remove("on");
 		taskGroupBy.classList.add("disabled");
 		taskGroupBy.disabled = true;
+		taskSort.classList.add("disabled");
+		taskSort.disabled = true;
 		openDirButton.dataset.path = "";
 		return;
 	}
@@ -964,7 +987,24 @@ async function redrawOptionBar(app: any) {
 	taskGroupBy.classList.toggle("disabled", !app.Options.AssignedOnly);
 	taskGroupBy.disabled = !app.Options.AssignedOnly;
 	taskGroupBy.value = app.Options.TaskGroupBy || "";
+	await redrawTaskSort(app, taskSort);
 	await refreshOpenDirButton(openDirButton, app.Path);
+}
+
+// redrawTaskSort fills the sort menu with the properties of a task, and picks the chosen one.
+async function redrawTaskSort(app: any, taskSort: HTMLSelectElement) {
+	// the choice stays shown while my tasks is off, only disabled.
+	let disabled = !app.Options.AssignedOnly;
+	taskSort.classList.toggle("disabled", disabled);
+	taskSort.disabled = disabled;
+	let options = [new Option("(sort-by)", "")];
+	let props = await App.TaskSortProperties();
+	for (let prop of props) {
+		options.push(new Option(prop, prop));
+	}
+	let chosen = app.Options.TaskSort || "";
+	taskSort.replaceChildren(...options);
+	taskSort.value = chosen.slice(1);
 }
 
 // redrawTaskStatusMenu draws the filter toggle, the status button, and the statuses in the popup.
