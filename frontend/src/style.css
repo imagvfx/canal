@@ -207,10 +207,37 @@ body {
     background-position: right 0.45rem center;
 }
 
+/* holds the direction button and the sort menu without the gap of the box. */
+#taskSortMenu {
+    display: flex;
+    align-items: center;
+    margin-left: 0.15rem;
+}
+
 /* a fixed width keeps the menu in place whatever property is chosen. */
 #taskSort {
     width: 7rem;
     text-overflow: ellipsis;
+    /* share the border with the direction button to look like one box. */
+    margin-left: -1px;
+    border-radius: 0 3px 3px 0;
+}
+
+#taskSortDirection {
+    width: 1.5rem;
+    border-radius: 3px 0 0 3px;
+}
+
+#taskSortDirection::before {
+    content: "";
+    width: 0.8rem;
+    height: 0.8rem;
+    /* the arrow points the way the values grow in the list: down when ascending. */
+    background: url("/src/assets/sort-down.svg") center / contain no-repeat;
+}
+
+#taskSortDirection.descending::before {
+    transform: rotate(180deg);
 }
 
 #taskGroupBy:not(.disabled):hover,
