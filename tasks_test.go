@@ -93,6 +93,11 @@ func TestTaskSearchQuery(t *testing.T) {
 			opt:  Options{TaskStatusFilter: true, TaskStatuses: []string{"wip", "retake"}},
 			want: "assignee=alice status=wip,retake",
 		},
+		{
+			// the empty status, for a task without one.
+			opt:  Options{TaskStatusFilter: true, TaskStatuses: []string{"", "wip"}},
+			want: "assignee=alice status=,wip",
+		},
 	}
 	for _, c := range cases {
 		got := taskSearchQuery("alice", c.opt)
