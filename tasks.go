@@ -100,7 +100,7 @@ func (a *App) SetTaskSort(prop string) error {
 }
 
 // taskEntriesAt returns the entries to list at path while my tasks is on.
-// The tasks and the grouping come from the app, not from the arguments.
+// The tasks, the grouping, and the sorting come from the app, not from the arguments.
 //
 // Example:
 //
@@ -136,7 +136,10 @@ func (a *App) taskEntriesAt(path string) ([]*forge.Entry, error) {
 		}
 		return folders, nil
 	}
-	return tasksUnder(path, a.tasks), nil
+	tasks := tasksUnder(path, a.tasks)
+	taskSort := map[string]string{a.config.LeafEntryType: a.state.Options.TaskSort}
+	sortEntries(tasks, a.makeEntrySorters(taskSort))
+	return tasks, nil
 }
 
 // EntriesAt returns the entries a folder at path lists.
