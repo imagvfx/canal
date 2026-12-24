@@ -54,9 +54,12 @@
                         <option value="category">category</option>
                         <option value="group">group</option>
                     </select>
-                    <select id="taskSort" class="entryListOption disabled" title="sort tasks by" disabled>
-                        <option value="">(sort-by)</option>
-                    </select>
+                    <div id="taskSortMenu">
+                        <div id="taskSortDirection" class="entryListOption disabled" title="flip the sort direction"></div>
+                        <select id="taskSort" class="entryListOption disabled" title="sort tasks by" disabled>
+                            <option value="">(sort-by)</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="divider"></div>
                 <div id="openCurrentDir" class="openDirButton"></div>

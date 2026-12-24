@@ -83,6 +83,15 @@ window.onclick = async function(ev) {
 		let app = await App.State();
 		App.OpenURL(app.Path).catch(logError);
 	}
+	let taskSortDirection = closest(target, "#taskSortDirection");
+	if (taskSortDirection) {
+		if (!taskSortDirection.classList.contains("disabled")) {
+			let taskSort = querySelector("#taskSort") as HTMLSelectElement;
+			let flipped = taskSort.dataset.direction == "-" ? "+" : "-";
+			setTaskSort(flipped + taskSort.value);
+		}
+		return;
+	}
 	let myTasksButton = closest(target, "#myTasksButton");
 	if (myTasksButton) {
 		if (!myTasksButton.classList.contains("disabled")) {
@@ -479,7 +488,8 @@ window.onchange = async function(ev) {
 	let taskSort = closest(target, "#taskSort") as HTMLSelectElement;
 	if (taskSort) {
 		taskSort.blur();
-		setTaskSort("+" + taskSort.value);
+		// the direction stays as it was.
+		setTaskSort((taskSort.dataset.direction || "+") + taskSort.value);
 		return;
 	}
 
@@ -979,6 +989,7 @@ async function redrawOptionBar(app: any) {
 		taskGroupBy.disabled = true;
 		taskSort.classList.add("disabled");
 		taskSort.disabled = true;
+		querySelector("#taskSortDirection").classList.add("disabled");
 		openDirButton.dataset.path = "";
 		return;
 	}
@@ -992,6 +1003,7 @@ async function redrawOptionBar(app: any) {
 }
 
 // redrawTaskSort fills the sort menu with the properties of a task, and picks the chosen one.
+// The direction button works also when no property is chosen, on the order of paths.
 async function redrawTaskSort(app: any, taskSort: HTMLSelectElement) {
 	// the choice stays shown while my tasks is off, only disabled.
 	let disabled = !app.Options.AssignedOnly;
@@ -1003,8 +1015,13 @@ async function redrawTaskSort(app: any, taskSort: HTMLSelectElement) {
 		options.push(new Option(prop, prop));
 	}
 	let chosen = app.Options.TaskSort || "";
+	let direction = chosen.startsWith("-") ? "-" : "+";
 	taskSort.replaceChildren(...options);
 	taskSort.value = chosen.slice(1);
+	taskSort.dataset.direction = direction;
+	let taskSortDirection = querySelector("#taskSortDirection");
+	taskSortDirection.classList.toggle("disabled", disabled);
+	taskSortDirection.classList.toggle("descending", direction == "-");
 }
 
 // redrawTaskStatusMenu draws the filter toggle, the status button, and the statuses in the popup.
