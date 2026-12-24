@@ -1631,6 +1631,28 @@ async function redrawNewElementButtons(app: any) {
 	elemBtns.replaceChildren(...children);
 }
 
+// recentEntries keeps the entries of the recent paths, for their status.
+// The state holds the recent paths only as paths.
+let recentEntries: {[path: string]: Promise<any>} = {};
+
+// recentEntriesOf is the recent paths recentEntries was read for.
+let recentEntriesOf = "";
+
+// recentEntry returns the entry of a recent path.
+// It is read from the host once, until the recent paths change.
+function recentEntry(app: any, path: string): Promise<any> {
+	let paths = app.RecentPaths.join("\n");
+	if (paths != recentEntriesOf) {
+		// a status may have changed since, read them again.
+		recentEntries = {};
+		recentEntriesOf = paths;
+	}
+	if (!recentEntries[path]) {
+		recentEntries[path] = App.GetEntry(path);
+	}
+	return recentEntries[path];
+}
+
 function redrawRecentPaths(app: any) {
 	let cnt = querySelector("#recentPaths");
 	let children = [];
@@ -1641,6 +1663,11 @@ function redrawRecentPaths(app: any) {
 		div.dataset.path = path;
 		let dot = document.createElement("div");
 		dot.classList.add("statusDot");
+		recentEntry(app, path).then(function(ent) {
+			return drawStatusDot(dot, ent, false);
+		}).catch(function() {
+			// the entry might be gone, the dot stays grey.
+		});
 		div.append(dot, document.createTextNode(path));
 		children.push(div);
 	}
