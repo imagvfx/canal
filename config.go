@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 )
 
-// readConfigFile reads data from a config file.
+// readConfigFile은 설정 파일에서 데이터를 읽는다.
 func readConfigFile(filename string) ([]byte, error) {
 	confd, err := os.UserConfigDir()
 	if err != nil {
@@ -28,7 +28,7 @@ func readConfigFile(filename string) ([]byte, error) {
 	return data, nil
 }
 
-// writeConfigFile writes data to a config file.
+// writeConfigFile은 설정 파일에 데이터를 쓴다.
 func writeConfigFile(filename string, data []byte) error {
 	confd, err := os.UserConfigDir()
 	if err != nil {
@@ -50,7 +50,7 @@ func writeConfigFile(filename string, data []byte) error {
 	return nil
 }
 
-// removeConfigFile removes a config file.
+// removeConfigFile은 설정 파일을 지운다.
 func removeConfigFile(filename string) error {
 	confd, err := os.UserConfigDir()
 	if err != nil {

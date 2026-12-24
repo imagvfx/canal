@@ -45,10 +45,10 @@ func main() {
 	}
 	cfg := mustReadConfig(config)
 
-	// Create an instance of the app structure
+	// 앱 구조체의 인스턴스를 만든다
 	app := NewApp(cfg)
 
-	// Create application with options
+	// 옵션을 주어 애플리케이션을 만든다
 	err := wails.Run(&options.App{
 		Title:     "Canal",
 		Width:     1024,

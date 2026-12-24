@@ -34,7 +34,7 @@ func (e *ElemNotExistError) Error() string {
 	return fmt.Sprintf("element does not exist: %s", e.elem)
 }
 
-// App struct
+// App 구조체
 type App struct {
 	ctx     context.Context
 	config  *Config
@@ -43,7 +43,7 @@ type App struct {
 	session string
 	program map[string]*Program
 	state   *State
-	// hold cacheLock before modify cachedEnvs
+	// cachedEnvs를 고치기 전에 cacheLock을 잡는다
 	cacheLock     sync.Mutex
 	cachedEnvs    map[string][]string
 	globalLock    sync.Mutex
@@ -59,7 +59,7 @@ type App struct {
 	entrySorters  map[string]Sorter
 }
 
-// NewApp creates a new App application struct
+// NewApp은 새 App 구조체를 만든다
 func NewApp(cfg *Config) *App {
 	program := make(map[string]*Program)
 	for _, pg := range cfg.Programs {
@@ -74,15 +74,15 @@ func NewApp(cfg *Config) *App {
 	}
 }
 
-// startup is called when the app starts. The context is saved
-// so we can call the runtime methods
+// startup은 앱이 시작할 때 불린다.
+// 런타임 메서드를 부를 수 있도록 컨텍스트를 저장해 둔다
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 }
 
-// Prepare prepares start up of the app gui.
-// It is similar to startup, but I need separate method for functions
-// those return error.
+// Prepare는 앱 gui의 시작을 준비한다.
+// startup과 비슷하지만, 에러를 반환하는 함수들을 위해
+// 따로 메서드가 필요하다.
 func (a *App) Prepare() error {
 	err := a.readSession()
 	if err != nil {
@@ -95,7 +95,7 @@ func (a *App) Prepare() error {
 	return nil
 }
 
-// ReloadBase reloads base information needed by the app from the host.
+// ReloadBase는 앱에 필요한 기본 정보를 호스트에서 다시 불러온다.
 func (a *App) ReloadBase(force bool) error {
 	if !force && a.state.baseLoaded {
 		return nil
@@ -109,7 +109,7 @@ func (a *App) ReloadBase(force bool) error {
 	if a.state.User == nil {
 		a.state.User, err = getSessionUser(a.host, a.session)
 		if err != nil {
-			// may be the session is expired, remove the session then try again.
+			// 세션이 만료되었을 수 있다. 세션을 지우고 다시 시도한다.
 			err := a.removeSession()
 			if err != nil {
 				return err
@@ -147,7 +147,7 @@ func (a *App) ReloadBase(force bool) error {
 		if dataErr != nil {
 			return
 		}
-		// Tasks depend on the options in the user data.
+		// 태스크는 사용자 데이터의 옵션에 따라 달라진다.
 		tasksErr = a.ReloadTasks()
 	}()
 	wg.Wait()
@@ -167,7 +167,7 @@ func (a *App) ReloadBase(force bool) error {
 	return nil
 }
 
-// GetEntry gets entry info from host.
+// GetEntry는 호스트에서 항목 정보를 가져온다.
 func (a *App) GetEntry(path string) (*forge.Entry, error) {
 	ent, err := getEntry(a.host, a.session, path)
 	if err != nil {
@@ -176,8 +176,8 @@ func (a *App) GetEntry(path string) (*forge.Entry, error) {
 	return ent, nil
 }
 
-// findThumbPath returns the thumbnail owner path for path from loaded state.
-// The second return value is false when path is not present in loaded state.
+// findThumbPath는 불러온 상태에서 path의 썸네일을 가진 항목의 경로를 반환한다.
+// path가 불러온 상태에 없으면 두 번째 반환값이 false다.
 func (a *App) findThumbPath(path string) (string, bool) {
 	curEntry := a.state.Entry
 	curEntries := a.loadedEntries
@@ -213,8 +213,8 @@ func (a *App) findThumbPath(path string) (string, bool) {
 	return "", false
 }
 
-// GetThumbnail returns a data url of the thumbnail of an entry, or of its
-// closest parent that has one.
+// GetThumbnail은 항목의 썸네일을, 없으면 썸네일이 있는 가장 가까운
+// 부모의 썸네일을 data url로 반환한다.
 func (a *App) GetThumbnail(path string) (string, error) {
 	a.thumbnailLock.Lock()
 	thumb := a.thumbnail[path]
@@ -266,7 +266,7 @@ func (a *App) GetThumbnail(path string) (string, error) {
 	return thumb, nil
 }
 
-// ReloadGlobals loads global settings for all base entry types in parallel.
+// ReloadGlobals는 모든 기본 항목 타입의 전역 설정을 병렬로 불러온다.
 func (a *App) ReloadGlobals() error {
 	types, err := getBaseEntryTypes(a.host, a.session)
 	if err != nil {
@@ -362,7 +362,7 @@ func (a *App) StatusColor(entType, stat string) string {
 }
 
 type State struct {
-	// Loaded indicates whether last ReloadBase was successful.
+	// Loaded는 마지막 ReloadBase가 성공했는지를 나타낸다.
 	baseLoaded     bool
 	Host           string
 	User           *forge.User
@@ -379,7 +379,7 @@ type State struct {
 	Dir            string
 	DirExists      bool
 	TaskPaths      []string
-	// TaskElements holds names of assigned elements by path of their task.
+	// TaskElements는 할당된 요소의 이름들을 태스크 경로별로 담는다.
 	TaskElements      map[string][]string
 	Options           Options
 	ExposedProperties map[string][]string
@@ -407,7 +407,7 @@ func (a *App) newState() *State {
 	}
 }
 
-// findLoadedEntry returns an entry and its parents from current state when available.
+// findLoadedEntry는 현재 상태에 있으면 항목과 그 부모들을 반환한다.
 func (a *App) findLoadedEntry(pth string) (*forge.Entry, []*forge.Entry) {
 	for _, e := range a.loadedEntries {
 		if e.Path == pth {
@@ -429,7 +429,7 @@ func (a *App) findLoadedEntry(pth string) (*forge.Entry, []*forge.Entry) {
 	return nil, nil
 }
 
-// GoTo goes to a path.
+// GoTo는 경로로 간다.
 func (a *App) GoTo(pth string) error {
 	if pth == "" {
 		return fmt.Errorf("please specify path to go")
@@ -464,10 +464,10 @@ func (a *App) GoTo(pth string) error {
 	return nil
 }
 
-// GoBack goes back to the previous path in history.
+// GoBack은 히스토리의 이전 경로로 돌아간다.
 func (a *App) GoBack() error {
 	if a.historyIdx < 0 {
-		// there is race condition I couldn't fix unfortunately
+		// 아쉽게도 고치지 못한 경쟁 상태가 있다
 		a.historyIdx = 0
 	}
 	if a.historyIdx <= 0 {
@@ -491,10 +491,10 @@ func (a *App) GoBack() error {
 	return nil
 }
 
-// GoForward goes again to the forward path in history.
+// GoForward는 히스토리의 앞쪽 경로로 다시 간다.
 func (a *App) GoForward() error {
 	if a.historyIdx > len(a.history)-1 {
-		// there is race condition I couldn't fix unfortunately
+		// 아쉽게도 고치지 못한 경쟁 상태가 있다
 		a.historyIdx = len(a.history) - 1
 	}
 	if a.historyIdx >= len(a.history)-1 {
@@ -518,8 +518,8 @@ func (a *App) GoForward() error {
 	return nil
 }
 
-// SetAssignedOnly set assignedOnly option enabled/disabled.
-// When enabled, the root shows tasks of the user instead of its sub entries.
+// SetAssignedOnly는 assignedOnly 옵션을 켜거나 끈다.
+// 켜면 루트가 하위 항목 대신 사용자의 태스크를 보여준다.
 func (a *App) SetAssignedOnly(only bool) error {
 	a.state.Options.AssignedOnly = only
 	value, err := json.Marshal(only)
@@ -533,7 +533,7 @@ func (a *App) SetAssignedOnly(only bool) error {
 	return nil
 }
 
-// ListAllEntries shows all sub entries of an entry.
+// ListAllEntries는 항목의 모든 하위 항목을 보여준다.
 func (a *App) ListAllEntries(path string) ([]*forge.Entry, error) {
 	ents, err := subEntries(a.host, a.session, path)
 	if err != nil {
@@ -573,7 +573,7 @@ func (a *App) ListAllEntries(path string) ([]*forge.Entry, error) {
 				cmp--
 			}
 			if cmp != 0 {
-				// non-existing value shouldn't take priority over existing value.
+				// 없는 값이 있는 값보다 우선하면 안 된다.
 				dir = 1
 				return cmp
 			}
@@ -627,7 +627,7 @@ func (a *App) makeEntrySorters(entryPageSortProperty map[string]string) map[stri
 	return sorters
 }
 
-// ParentEntries get parent entries of an entry.
+// ParentEntries는 항목의 부모 항목들을 가져온다.
 func (a *App) ParentEntries(path string) ([]*forge.Entry, error) {
 	parents, err := parentEntries(a.host, a.session, path)
 	if err != nil {
@@ -636,13 +636,13 @@ func (a *App) ParentEntries(path string) ([]*forge.Entry, error) {
 	return parents, nil
 }
 
-// SessionInfo is a session info of logged in user.
+// SessionInfo는 로그인한 사용자의 세션 정보다.
 type SessionInfo struct {
 	User    string
 	Session string
 }
 
-// Login opens the forge login page and returns the user name once logged in.
+// Login은 forge 로그인 페이지를 열고, 로그인되면 사용자 이름을 반환한다.
 func (a *App) Login() (string, error) {
 	a.loginLock.Lock()
 	if a.loginCancel != nil {
@@ -690,10 +690,10 @@ func (a *App) afterLogin() error {
 	if len(a.state.RecentPaths) != 0 {
 		path = a.state.RecentPaths[0]
 	}
-	err = a.GoTo(path) // at least one page needed in history
+	err = a.GoTo(path) // 히스토리에 페이지가 적어도 하나는 있어야 한다
 	if err != nil {
-		// the entry might be deleted, or in an unrecoverable state.
-		// start from root instead.
+		// 항목이 지워졌거나 복구할 수 없는 상태일 수 있다.
+		// 대신 루트에서 시작한다.
 		err = a.GoTo("/")
 		if err != nil {
 			return err
@@ -718,8 +718,8 @@ func (a *App) ReloadEntry() error {
 	return a.loadEntry(entry, nil)
 }
 
-// loadEntry loads the parents and children of entry into state.
-// When parents is nil, it fetches parent entries in parallel with children.
+// loadEntry는 항목의 부모와 자식들을 상태에 불러온다.
+// parents가 nil이면 부모 항목들을 자식들과 병렬로 가져온다.
 func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 	if entry == nil {
 		return fmt.Errorf("nil entry")
@@ -774,7 +774,7 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 	}
 	a.loadedEntries = entries
 	if showTasks && pathDepth(path) >= taskGroupDepths[a.state.Options.TaskGroupBy] {
-		// Lookups on loadedEntries expect direct children of the current entry.
+		// loadedEntries 조회는 현재 항목의 바로 아래 자식을 기대한다.
 		a.loadedEntries = nil
 	}
 	slimEntries := make([]*forge.Entry, len(entries))
@@ -789,7 +789,7 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 			HasThumbnail: e.HasThumbnail,
 			Property:     make(map[string]*forge.Property),
 		}
-		// the entry list draws the status, and needs only these.
+		// 항목 목록은 상태를 그리며, 이것들만 필요하다.
 		for _, name := range []string{"status", "temp_status"} {
 			prop := e.Property[name]
 			if prop != nil {
@@ -802,9 +802,9 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 	return nil
 }
 
-// loopbackLogin opens the forge login page with a loopback port and a random
-// state, and waits until forge posts the session to that port.
-// It gives up after 5 minutes, or when ctx is canceled.
+// loopbackLogin은 루프백 포트와 임의의 state로 forge 로그인 페이지를 열고,
+// forge가 그 포트로 세션을 보낼 때까지 기다린다.
+// 5분이 지나거나 ctx가 취소되면 포기한다.
 func loopbackLogin(ctx context.Context, host string) (SessionInfo, error) {
 	state, err := GenerateRandomString(64)
 	if err != nil {
@@ -837,7 +837,7 @@ func loopbackLogin(ctx context.Context, host string) (SessionInfo, error) {
 	})}
 	go srv.Serve(ln)
 	defer func() {
-		// Let the redirect reach the browser before closing.
+		// 닫기 전에 리다이렉트가 브라우저에 닿게 한다.
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		srv.Shutdown(ctx)
@@ -857,7 +857,7 @@ func loopbackLogin(ctx context.Context, host string) (SessionInfo, error) {
 	}
 }
 
-// readSession reads session from a config file.
+// readSession은 설정 파일에서 세션을 읽는다.
 func (a *App) readSession() error {
 	data, err := readConfigFile("forge/session")
 	if err != nil {
@@ -870,7 +870,7 @@ func (a *App) readSession() error {
 	return nil
 }
 
-// writeSession writes session to a config file.
+// writeSession은 설정 파일에 세션을 쓴다.
 func (a *App) writeSession() error {
 	data := []byte(a.session)
 	err := writeConfigFile("forge/session", data)
@@ -880,7 +880,7 @@ func (a *App) writeSession() error {
 	return nil
 }
 
-// removeSession removes sesson config file.
+// removeSession은 세션 설정 파일을 지운다.
 func (a *App) removeSession() error {
 	a.user = ""
 	a.session = ""
@@ -891,15 +891,15 @@ func (a *App) removeSession() error {
 	return nil
 }
 
-// Options are options of the app those will remembered by config files.
-// Note that options those are closely related with the user will remembered by host instead.
+// Options는 설정 파일로 기억할 앱의 옵션이다.
+// 사용자와 밀접한 옵션은 대신 호스트가 기억한다.
 type Options struct {
 	AssignedOnly bool
-	// TaskStatusFilter enables filtering tasks by TaskStatuses.
+	// TaskStatusFilter는 TaskStatuses로 태스크를 거르는 기능을 켠다.
 	TaskStatusFilter bool
-	// TaskStatuses limits tasks to these statuses, empty means all.
+	// TaskStatuses는 태스크를 이 상태들로 제한한다. 비어 있으면 전부다.
 	TaskStatuses []string
-	// TaskGroupBy groups tasks by path level ("", "show", "category", or "group").
+	// TaskGroupBy는 태스크를 경로의 단계("", "show", "category", "group")로 묶는다.
 	TaskGroupBy string
 }
 
@@ -910,12 +910,12 @@ func (a *App) ReloadUserData() error {
 	}
 	err = json.Unmarshal([]byte(sec.Data["options.assigned_only"]), &a.state.Options.AssignedOnly)
 	if err != nil {
-		// Empty or invalid data. Set the default value.
+		// 비었거나 잘못된 데이터다. 기본값으로 정한다.
 		a.state.Options.AssignedOnly = false
 	}
 	err = json.Unmarshal([]byte(sec.Data["options.task_status_filter"]), &a.state.Options.TaskStatusFilter)
 	if err != nil {
-		// Empty or invalid data. Set the default value.
+		// 비었거나 잘못된 데이터다. 기본값으로 정한다.
 		a.state.Options.TaskStatusFilter = false
 	}
 	a.state.Options.TaskStatuses = make([]string, 0)
@@ -943,7 +943,7 @@ func (a *App) ReloadUserData() error {
 		var props []string
 		err = json.Unmarshal([]byte(data), &props)
 		if err != nil {
-			// Invalid data. Set the default value.
+			// 잘못된 데이터다. 기본값으로 정한다.
 			props = make([]string, 0)
 		}
 		a.state.ExposedProperties[entType] = props
@@ -980,8 +980,8 @@ func (a *App) ToggleExposeProperty(entType, prop string) error {
 	return nil
 }
 
-// addRecentPath adds a path to head of recent paths.
-// If the path has already in recent paths, it will move to head instead.
+// addRecentPath는 경로를 최근 경로의 맨 앞에 넣는다.
+// 이미 최근 경로에 있으면 맨 앞으로 옮긴다.
 func (a *App) addRecentPath(path string) error {
 	err := arrangeRecentPaths(a.host, a.session, path, 0)
 	if err != nil {
@@ -997,7 +997,7 @@ func (a *App) addRecentPath(path string) error {
 	return nil
 }
 
-// Logout forgets session info of latest logged in user.
+// Logout은 마지막으로 로그인한 사용자의 세션 정보를 잊는다.
 func (a *App) Logout() error {
 	a.tasks = nil
 	a.state = a.newState()
@@ -1008,7 +1008,7 @@ func (a *App) Logout() error {
 	return nil
 }
 
-// GenerateRandomString returns random string that has length 'n', using alpha-numeric characters.
+// GenerateRandomString은 영문자와 숫자로 된 길이 'n'의 임의 문자열을 반환한다.
 func GenerateRandomString(n int) (string, error) {
 	const letters = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 	ret := make([]byte, n)
@@ -1022,7 +1022,7 @@ func GenerateRandomString(n int) (string, error) {
 	return string(ret), nil
 }
 
-// Program is a program info.
+// Program은 프로그램 정보다.
 type Program struct {
 	Name      string
 	NotFound  bool
@@ -1031,8 +1031,8 @@ type Program struct {
 	OpenCmd   []string
 }
 
-// Program returns a Program of given name.
-// It will return error when not found the program or it is incompleted.
+// Program은 주어진 이름의 Program을 반환한다.
+// 프로그램을 찾지 못했거나 정보가 덜 채워졌으면 에러를 반환한다.
 func (a *App) Program(prog string) *Program {
 	return a.program[prog]
 }
@@ -1047,14 +1047,14 @@ func (a *App) legacyPrograms(programs []string) []string {
 	return legacy
 }
 
-// ReloadUserSetting get user setting from host, and remember it.
+// ReloadUserSetting은 호스트에서 사용자 설정을 가져와 기억한다.
 func (a *App) ReloadUserSetting() error {
 	setting, err := getUserSetting(a.host, a.session, a.user)
 	if err != nil {
 		return err
 	}
 	if setting.ProgramsInUse == nil {
-		// The host leaves these nil for a user without any setting.
+		// 설정이 하나도 없는 사용자에게는 호스트가 이것들을 nil로 둔다.
 		setting.ProgramsInUse = make([]string, 0)
 	}
 	if setting.RecentPaths == nil {
@@ -1067,7 +1067,7 @@ func (a *App) ReloadUserSetting() error {
 	return nil
 }
 
-// AddProgramInUse adds a in-use program to where user wants.
+// AddProgramInUse는 사용 중인 프로그램을 사용자가 원하는 자리에 넣는다.
 func (a *App) AddProgramInUse(prog string, at int) error {
 	err := arrangeProgramInUse(a.host, a.session, prog, at)
 	if err != nil {
@@ -1078,7 +1078,7 @@ func (a *App) AddProgramInUse(prog string, at int) error {
 	return nil
 }
 
-// RemoveProgramInUse removes a in-use program.
+// RemoveProgramInUse는 사용 중인 프로그램을 뺀다.
 func (a *App) RemoveProgramInUse(prog string) error {
 	err := arrangeProgramInUse(a.host, a.session, prog, -1)
 	if err != nil {
@@ -1089,8 +1089,8 @@ func (a *App) RemoveProgramInUse(prog string) error {
 	return nil
 }
 
-// getEnv get value of an environment variable from `env`.
-// It returns an empty string if it does not find the variable.
+// getEnv는 `env`에서 환경 변수의 값을 가져온다.
+// 변수를 찾지 못하면 빈 문자열을 반환한다.
 func getEnv(key string, env []string) string {
 	for i := len(env) - 1; i >= 0; i-- {
 		e := env[i]
@@ -1107,7 +1107,7 @@ func getEnv(key string, env []string) string {
 	return ""
 }
 
-// setEnv set value of an environment variable to `env`.
+// setEnv는 `env`에 환경 변수의 값을 정한다.
 func setEnv(key, val string, env []string) []string {
 	idx := -1
 	for i := len(env) - 1; i >= 0; i-- {
@@ -1130,7 +1130,7 @@ func setEnv(key, val string, env []string) []string {
 	return env
 }
 
-// evalEnvString fills environment variables of a string.
+// evalEnvString은 문자열의 환경 변수를 채운다.
 func evalEnvString(v string, env []string) string {
 	reA := regexp.MustCompile(`[$]\w+`)
 	reB := regexp.MustCompile(`[$][{]\w+[}]`)
@@ -1168,10 +1168,10 @@ func evalEnvString(v string, env []string) string {
 	return v
 }
 
-// EntryEnvirons gets environs from an entry.
+// EntryEnvirons는 항목의 environ들을 가져온다.
 func (a *App) EntryEnvirons(path string) ([]string, error) {
-	// check cached environs first to make only one query per path.
-	// The cache is remained until user reloaded or moved to other entry.
+	// 경로마다 한 번만 묻도록 캐시된 environ을 먼저 확인한다.
+	// 캐시는 사용자가 다시 불러오거나 다른 항목으로 옮길 때까지 남는다.
 	env := os.Environ()
 	forgeEnv, err := entryEnvirons(a.host, a.session, path)
 	if err != nil {
@@ -1186,7 +1186,7 @@ func (a *App) EntryEnvirons(path string) ([]string, error) {
 	}
 	sec, err := getUserDataSection(a.host, a.session, a.user, "environ")
 	if err != nil {
-		// TODO: shouldn't rely on error messages.
+		// TODO: 에러 메시지에 기대면 안 된다.
 		if err.Error() != "user data section is not exists: environ" {
 			return nil, err
 		}
@@ -1199,7 +1199,7 @@ func (a *App) EntryEnvirons(path string) ([]string, error) {
 	return env, nil
 }
 
-// NewElement creates a new element by creating a scene file.
+// NewElement는 씬 파일을 만들어 새 요소를 만든다.
 func (a *App) NewElement(path, name, prog string) error {
 	env, err := a.EntryEnvirons(path)
 	if err != nil {
@@ -1229,11 +1229,11 @@ func (a *App) NewElement(path, name, prog string) error {
 	env = append(env, "ELEM="+name)
 	env = append(env, "EXT="+pg.Ext)
 	env = append(env, "FORGE_SESSION="+a.session)
-	// find lastest version of the element, and increment 1 from it.
+	// 요소의 가장 최신 버전을 찾아 1을 더한다.
 	var scene string
 	verPre := "v"
 	verDigits := "001"
-	// override verPre, verDigits if NEW_VER environ defined.
+	// NEW_VER environ이 정의되어 있으면 verPre, verDigits를 덮어쓴다.
 	ver := getEnv("NEW_VER", env)
 	if ver != "" {
 		for i := len(ver) - 1; i >= 0; i-- {
@@ -1276,7 +1276,7 @@ func (a *App) NewElement(path, name, prog string) error {
 			if !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
-			// found the first scene path that is not exists.
+			// 존재하지 않는 첫 씬 경로를 찾았다.
 			break
 		}
 	}
@@ -1308,23 +1308,23 @@ func (a *App) NewElement(path, name, prog string) error {
 	return nil
 }
 
-// Elem is an element of a part.
-// Elem in the app represents a bunch of files in a part directory which can be grouped by a naming rule.
+// Elem은 파트의 요소다.
+// 앱에서 Elem은 파트 디렉토리 안에서 이름 규칙으로 묶을 수 있는 파일 묶음을 나타낸다.
 type Elem struct {
 	Name     string
 	Program  string
 	Versions []Version
 }
 
-// Version is a version of an element.
-// Version in the app represents a file in a part directory that is in an element group.
+// Version은 요소의 버전이다.
+// 앱에서 Version은 파트 디렉토리 안에서 요소 묶음에 속한 파일 하나를 나타낸다.
 type Version struct {
 	Name  string
 	Num   int
 	Scene string
 }
 
-// ListElements returns elements of a part entry each of which holds versions as well.
+// ListElements는 파트 항목의 요소들을 버전과 함께 반환한다.
 func (a *App) ListElements(path string) ([]*Elem, error) {
 	env, err := a.EntryEnvirons(path)
 	if err != nil {
@@ -1337,7 +1337,7 @@ func (a *App) ListElements(path string) ([]*Elem, error) {
 	sceneDir = evalEnvString(sceneDir, env)
 	sceneName := getEnv("SCENE_NAME_QUERY", env)
 	sceneName = evalEnvString(sceneName, env)
-	reName, err := regexp.Compile("^" + sceneName + "$") // match as a whole
+	reName, err := regexp.Compile("^" + sceneName + "$") // 전체가 맞아야 한다
 	if err != nil {
 		return nil, err
 	}
@@ -1396,7 +1396,7 @@ func (a *App) ListElements(path string) ([]*Elem, error) {
 			if cmp != 0 {
 				return cmp > 0
 			}
-			// prefer version having more digits
+			// 자릿수가 더 많은 버전을 우선한다
 			return len(el.Versions[i].Name) > len(el.Versions[j].Name)
 		})
 		elems = append(elems, el)
@@ -1440,7 +1440,7 @@ func (a *App) LastVersionOfElement(path, elem, prog string) (string, error) {
 	sceneName = evalEnvString(sceneName, env)
 	scene := sceneDir + "/" + sceneName
 	scene = evalEnvString(scene, env)
-	reName, err := regexp.Compile("^" + sceneName + "$") // match as a whole
+	reName, err := regexp.Compile("^" + sceneName + "$") // 전체가 맞아야 한다
 	if err != nil {
 		return "", err
 	}
@@ -1481,13 +1481,13 @@ func (a *App) LastVersionOfElement(path, elem, prog string) (string, error) {
 		if cmp != 0 {
 			return cmp > 0
 		}
-		// prefer version having more digits
+		// 자릿수가 더 많은 버전을 우선한다
 		return len(vers[i].Name) > len(vers[j].Name)
 	})
 	return vers[0].Name, nil
 }
 
-// SceneFile returns scene filepath for given arguments combination.
+// SceneFile은 주어진 인수 조합에 맞는 씬 파일 경로를 반환한다.
 func (a *App) SceneFile(path, elem, ver, prog string) (string, error) {
 	if ver == "" {
 		last, err := a.LastVersionOfElement(path, elem, prog)
@@ -1526,7 +1526,7 @@ func (a *App) SceneFile(path, elem, ver, prog string) (string, error) {
 	return scene, nil
 }
 
-// OpenScene opens a scene that corresponds to the args (path, elem, ver, prog).
+// OpenScene은 인수(path, elem, ver, prog)에 맞는 씬을 연다.
 func (a *App) OpenScene(path, elem, ver, prog string) error {
 	if ver == "" {
 		last, err := a.LastVersionOfElement(path, elem, prog)
@@ -1583,8 +1583,8 @@ func (a *App) OpenScene(path, elem, ver, prog string) error {
 		fmt.Println(err)
 	}
 	if err == nil {
-		// Reap the child when it exits.
-		// Otherwise it stays as a zombie until canal quits.
+		// 자식이 끝나면 거둔다.
+		// 그러지 않으면 canal이 끝날 때까지 좀비로 남는다.
 		go cmd.Wait()
 	}
 	err = a.addRecentPath(path)
@@ -1594,7 +1594,7 @@ func (a *App) OpenScene(path, elem, ver, prog string) error {
 	return nil
 }
 
-// Dir returns directory path of an entry.
+// Dir은 항목의 디렉토리 경로를 반환한다.
 func (a *App) Dir(path string) (string, error) {
 	ent, err := getEntry(a.host, a.session, path)
 	if err != nil {
@@ -1612,7 +1612,7 @@ func (a *App) Dir(path string) (string, error) {
 	return dir, nil
 }
 
-// DirExists returns whether the directory path exists in filesystem.
+// DirExists는 디렉토리 경로가 파일 시스템에 있는지를 반환한다.
 func (a *App) DirExists(dir string) (bool, error) {
 	_, err := os.Stat(dir)
 	if err != nil {
@@ -1624,8 +1624,8 @@ func (a *App) DirExists(dir string) (bool, error) {
 	return true, nil
 }
 
-// openPath opens a path which can be a file, directory, or url.
-// openPath opens path with the system default handler without waiting for it to exit.
+// openPath는 파일, 디렉토리, url일 수 있는 경로를 연다.
+// 시스템 기본 핸들러로 열고, 그것이 끝나기를 기다리지 않는다.
 func openPath(path string) error {
 	var open []string
 	switch runtime.GOOS {
@@ -1647,7 +1647,7 @@ func openPath(path string) error {
 	return nil
 }
 
-// Open opens a directory or run a file.
+// Open은 디렉토리를 열거나 파일을 실행한다.
 func (a *App) Open(path string) error {
 	_, err := os.Stat(path)
 	if err != nil {
@@ -1658,7 +1658,7 @@ func (a *App) Open(path string) error {
 	return openPath(path)
 }
 
-// OpenDir opens a directory using native file browser of current OS.
+// OpenDir은 현재 OS의 파일 브라우저로 디렉토리를 연다.
 func (a *App) OpenDir(dir string) error {
 	_, err := os.Stat(dir)
 	if err != nil {
@@ -1673,7 +1673,7 @@ func (a *App) OpenDir(dir string) error {
 	return openPath(dir)
 }
 
-// OpenURL opens a url page which shows information about the entry.
+// OpenURL은 항목의 정보를 보여주는 url 페이지를 연다.
 func (a *App) OpenURL(path string) error {
 	return openPath("https://" + a.host + path)
 }

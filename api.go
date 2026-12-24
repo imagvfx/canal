@@ -70,8 +70,8 @@ func getEntry(host, session, path string) (*forge.Entry, error) {
 	return ent, err
 }
 
-// getThumbnail gets the image to show as the thumbnail of an entry.
-// It is the small jpeg when forge has one, and the full thumbnail otherwise.
+// getThumbnail은 항목의 썸네일로 보여줄 이미지를 가져온다.
+// forge에 작은 jpeg가 있으면 그것이고, 없으면 원본 썸네일이다.
 func getThumbnail(host, session, path string) ([]byte, error) {
 	if session == "" {
 		return nil, fmt.Errorf("login please")
@@ -206,7 +206,7 @@ func ensureUserDataSection(host, session, user string) error {
 }
 
 func getUserDataSection(host, session, user, section string) (*forge.UserDataSection, error) {
-	// getUserDataSection accepts section because the app needs multiple sections to operate
+	// 앱이 동작하는 데 여러 섹션이 필요하므로 getUserDataSection은 section을 받는다
 	if session == "" {
 		return nil, fmt.Errorf("login please")
 	}
