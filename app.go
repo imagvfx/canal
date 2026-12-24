@@ -539,12 +539,18 @@ func (a *App) ListAllEntries(path string) ([]*forge.Entry, error) {
 	if err != nil {
 		return nil, err
 	}
+	sortEntries(ents, a.entrySorters)
+	return ents, nil
+}
+
+// sortEntries sorts entries by their type, then by the sort property of that type.
+func sortEntries(ents []*forge.Entry, sorters map[string]Sorter) {
 	sort.Slice(ents, func(i, j int) bool {
 		cmp := strings.Compare(ents[i].Type, ents[j].Type)
 		if cmp != 0 {
 			return cmp < 0
 		}
-		sorter := a.entrySorters[ents[i].Type]
+		sorter := sorters[ents[i].Type]
 		dir := 1
 		if sorter.Descending {
 			dir = -1
@@ -599,7 +605,6 @@ func (a *App) ListAllEntries(path string) ([]*forge.Entry, error) {
 		}
 		return true
 	})
-	return ents, nil
 }
 
 type Sorter struct {
