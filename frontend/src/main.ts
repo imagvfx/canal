@@ -1639,7 +1639,9 @@ function redrawRecentPaths(app: any) {
 		div.classList.add("recentPath");
 		div.classList.add("link");
 		div.dataset.path = path;
-		div.innerText = path;
+		let dot = document.createElement("div");
+		dot.classList.add("statusDot");
+		div.append(dot, document.createTextNode(path));
 		children.push(div);
 	}
 	cnt.replaceChildren(...children);

@@ -553,6 +553,15 @@ body {
     color: inherit;
 }
 
+/* small as the assetStatus of forge, at the first line of the path. */
+.recentPath .statusDot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 0.35rem;
+    vertical-align: middle;
+}
+
 #lists {
     flex: 1;
     display: flex;
