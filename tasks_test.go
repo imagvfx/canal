@@ -177,7 +177,7 @@ func TestAncestorLeafQueries(t *testing.T) {
 		{Path: "/s/a/lit"},
 	}
 	got := ancestorLeafQueries(ents, "part")
-	// ancestors only, each once: "/s/a/lit" and the versions are not asked.
+	// 조상만, 한 번씩 묻는다: "/s/a/lit"과 버전들은 묻지 않는다.
 	want := []string{"type=part path=/s,/s/a,/s/a/comp,/s/a/comp/roto"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
@@ -185,7 +185,7 @@ func TestAncestorLeafQueries(t *testing.T) {
 }
 
 func TestAncestorLeafQueriesInChunks(t *testing.T) {
-	// one more parent than a search can hold.
+	// 한 검색이 담을 수 있는 것보다 부모가 하나 더 많다.
 	n := maxPathsPerSearch + 1
 	ents := make([]*forge.Entry, 0, n)
 	for i := range n {

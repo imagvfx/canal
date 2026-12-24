@@ -73,7 +73,7 @@ body {
 }
 
 .entryListOption.on:not(.disabled):hover {
-    /* keep the blue tint, white would look like an off button. */
+    /* 파란 기운을 남긴다. 흰색이면 꺼진 버튼처럼 보인다. */
     background-color: #f6fcff;
 }
 
@@ -97,7 +97,7 @@ body {
 }
 
 #taskStatusToggle.on {
-    /* keep its blue border above the status button, which overlaps it. */
+    /* 파란 테두리가 겹쳐 있는 상태 버튼 위로 오게 한다. */
     position: relative;
     z-index: 1;
 }
@@ -110,7 +110,7 @@ body {
 }
 
 #taskStatusButton {
-    /* share the border with the filter toggle to look like one box. */
+    /* 한 상자로 보이도록 필터 토글과 테두리를 같이 쓴다. */
     margin-left: -1px;
     border-radius: 0 3px 3px 0;
     padding: 0 0.45rem;
@@ -133,7 +133,7 @@ body {
 }
 
 #taskStatusButton.muted .arrow {
-    /* half of the usual arrow. */
+    /* 보통 화살표의 절반이다. */
     opacity: 0.3;
 }
 
@@ -194,12 +194,12 @@ body {
     font-size: 0.8rem;
     font-family: inherit;
     color: inherit;
-    /* the native look places its text lower than the other buttons. */
+    /* 기본 모양은 글자를 다른 버튼들보다 아래에 놓는다. */
     appearance: none;
     -webkit-appearance: none;
     outline: none;
     background-color: #fafafa;
-    /* a select cannot hold an arrow element to fade, so the image itself is dim. */
+    /* select는 흐리게 할 화살표 요소를 담을 수 없어서, 이미지 자체가 흐리다. */
     background-image: url("/src/assets/down-arrow-dim.svg");
     background-repeat: no-repeat;
     background-size: 8px;
@@ -291,7 +291,7 @@ body {
 
 #thumbnailPopup {
     position: absolute;
-    /* without a position it sits below the app while hidden, and its border makes the page taller than the window. */
+    /* position이 없으면 숨겨진 동안 앱 아래에 놓이고, 그 테두리가 페이지를 창보다 길게 만든다. */
     top: 0;
     left: 0;
     display: flex;
@@ -433,7 +433,7 @@ body {
 }
 
 #currentPath .trail {
-    /* the way back to where the view came up from. */
+    /* 화면이 올라오기 전의 자리로 돌아가는 길이다. */
     color: #555;
 }
 
@@ -535,7 +535,7 @@ body {
     flex: 1;
     min-width: 0;
     margin-left: 1.2rem;
-    /* as tall as the thumbnail with its border, so a long list scrolls and does not grow the row. */
+    /* 테두리를 더한 썸네일만큼의 높이다. 긴 목록은 스크롤되고 줄을 키우지 않는다. */
     height: 110px;
     border-radius: 3px;
     border: 1px solid #aeaeae;
@@ -544,7 +544,7 @@ body {
 
 .recentPath {
     font-size: 0.8rem;
-    /* a recent path stays faint until the pointer is on it. */
+    /* 최근 경로는 포인터가 올라오기 전까지 옅게 둔다. */
     color: #aaa;
     transition: color 0.1s;
 }
@@ -851,7 +851,7 @@ body {
     height: 1rem;
 }
 
-/* drawn as the statusDot of forge. */
+/* forge의 statusDot처럼 그린다. */
 .statusDot {
     width: 0.75rem;
     height: 0.75rem;

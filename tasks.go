@@ -8,11 +8,11 @@ import (
 	"github.com/imagvfx/forge"
 )
 
-// maxPathsPerSearch limits paths in one query, as forge limits variables in SQL.
+// forge가 SQL의 변수 개수를 제한하므로, maxPathsPerSearch는 한 쿼리에 들어가는 경로 수를 제한한다.
 const maxPathsPerSearch = 500
 
-// ReloadTasks searches entries assigned to the logged in user from the whole tree.
-// Entries below a leaf entry are replaced with the leaf, as the app cannot go deeper.
+// ReloadTasks는 로그인한 사용자에게 할당된 항목을 트리 전체에서 찾는다.
+// 앱이 더 깊이 들어갈 수 없으므로, 리프 항목 아래의 항목은 그 리프로 바꾼다.
 func (a *App) ReloadTasks() error {
 	query := taskSearchQuery(a.user, a.state.Options)
 	ents, err := searchEntries(a.host, a.session, query)
@@ -36,7 +36,7 @@ func (a *App) ReloadTasks() error {
 	return nil
 }
 
-// taskSearchQuery builds the search query for a user's tasks.
+// taskSearchQuery는 사용자의 태스크를 찾는 검색 쿼리를 만든다.
 func taskSearchQuery(user string, opt Options) string {
 	query := "assignee=" + user
 	if opt.TaskStatusFilter && len(opt.TaskStatuses) != 0 {
@@ -45,7 +45,7 @@ func taskSearchQuery(user string, opt Options) string {
 	return query
 }
 
-// SetTaskStatusFilter enables or disables status filtering for tasks, and remembers it for the next run.
+// SetTaskStatusFilter는 태스크의 상태 필터를 켜거나 끄고, 다음 실행을 위해 기억한다.
 func (a *App) SetTaskStatusFilter(on bool) error {
 	a.state.Options.TaskStatusFilter = on
 	a.tasks = nil
@@ -56,7 +56,7 @@ func (a *App) SetTaskStatusFilter(on bool) error {
 	return setUserData(a.host, a.session, a.user, "options.task_status_filter", string(value))
 }
 
-// SetTaskStatuses sets statuses of tasks to show, and remembers them for the next run.
+// SetTaskStatuses는 보여줄 태스크의 상태들을 정하고, 다음 실행을 위해 기억한다.
 func (a *App) SetTaskStatuses(stats []string) error {
 	a.state.Options.TaskStatuses = stats
 	a.tasks = nil
@@ -67,14 +67,14 @@ func (a *App) SetTaskStatuses(stats []string) error {
 	return setUserData(a.host, a.session, a.user, "options.task_statuses", string(value))
 }
 
-// taskGroupDepths holds the path depth of each level the tasks can be grouped by.
+// taskGroupDepths는 태스크를 묶을 수 있는 각 단계의 경로 깊이를 담는다.
 var taskGroupDepths = map[string]int{
 	"show":     1,
 	"category": 2,
 	"group":    3,
 }
 
-// SetTaskGroupBy sets how tasks are grouped by path, and remembers it for the next run.
+// SetTaskGroupBy는 태스크를 경로의 어느 단계로 묶을지 정하고, 다음 실행을 위해 기억한다.
 func (a *App) SetTaskGroupBy(groupBy string) error {
 	if taskGroupDepths[groupBy] == 0 {
 		groupBy = ""
@@ -87,10 +87,10 @@ func (a *App) SetTaskGroupBy(groupBy string) error {
 	return setUserData(a.host, a.session, a.user, "options.task_group_by", string(value))
 }
 
-// taskEntriesAt returns the entries to list at path while my tasks is on.
-// The tasks and the grouping come from the app, not from the arguments.
+// taskEntriesAt은 my tasks가 켜져 있을 때 path에 나열할 항목들을 반환한다.
+// 태스크와 묶는 방식은 인수가 아니라 앱에서 가져온다.
 //
-// Example:
+// 예:
 //
 //	for a.tasks =
 //		[/s1/shot/sq01/010/comp, /s2/shot/sq02/010/comp]
@@ -127,8 +127,8 @@ func (a *App) taskEntriesAt(path string) ([]*forge.Entry, error) {
 	return tasksUnder(path, a.tasks), nil
 }
 
-// EntriesAt returns the entries a folder at path lists.
-// They are the tasks while my tasks is on, and the children of path otherwise.
+// EntriesAt은 path의 폴더가 나열하는 항목들을 반환한다.
+// my tasks가 켜져 있으면 태스크들이고, 아니면 path의 자식들이다.
 func (a *App) EntriesAt(path string) ([]*forge.Entry, error) {
 	if a.state.Options.AssignedOnly {
 		return a.taskEntriesAt(path)
@@ -136,9 +136,9 @@ func (a *App) EntriesAt(path string) ([]*forge.Entry, error) {
 	return a.ListAllEntries(path)
 }
 
-// pathDepth returns the number of names in a path.
+// pathDepth는 경로에 들어 있는 이름의 개수를 반환한다.
 //
-// Example:
+// 예:
 //
 //	pathDepth("/")         -> 0
 //	pathDepth("/s1")       -> 1
@@ -151,9 +151,9 @@ func pathDepth(pth string) int {
 	return strings.Count(trimmed, "/") + 1
 }
 
-// tasksUnder returns the tasks below dir, at any depth.
+// tasksUnder는 dir 아래의 태스크들을 깊이에 상관없이 반환한다.
 //
-// Example:
+// 예:
 //
 //	for tasks =
 //		[/s1/shot/sq01/010/comp, /s2/shot/sq02/010/comp]
@@ -175,7 +175,7 @@ func tasksUnder(dir string, tasks []*forge.Entry) []*forge.Entry {
 	return under
 }
 
-// PossibleTaskStatuses returns status names that a leaf entry can have.
+// PossibleTaskStatuses는 리프 항목이 가질 수 있는 상태 이름들을 반환한다.
 func (a *App) PossibleTaskStatuses() []string {
 	names := make([]string, 0)
 	possible := a.Global(a.config.LeafEntryType, "possible_status")
@@ -187,7 +187,7 @@ func (a *App) PossibleTaskStatuses() []string {
 			}
 		}
 	}
-	// A picked status may be gone from the host, keep it so user can turn it off.
+	// 고른 상태가 호스트에서 사라졌을 수 있다. 사용자가 끌 수 있도록 남겨 둔다.
 	for _, s := range a.state.Options.TaskStatuses {
 		if !slices.Contains(names, s) {
 			names = append(names, s)
@@ -196,14 +196,14 @@ func (a *App) PossibleTaskStatuses() []string {
 	return names
 }
 
-// TaskStatusColor returns the color of a status of a leaf entry.
+// TaskStatusColor는 리프 항목의 상태 색을 반환한다.
 func (a *App) TaskStatusColor(stat string) string {
 	return a.StatusColor(a.config.LeafEntryType, stat)
 }
 
-// ancestorLeaves finds the leaf type entries among the ancestors of the given entries.
-// An entry can be assigned below a leaf, where the app cannot go, so it is listed as that leaf.
-// Paths alone do not tell which ancestor is a leaf, so the host is asked.
+// ancestorLeaves는 주어진 항목들의 조상 중에서 리프 타입 항목을 찾는다.
+// 항목은 앱이 갈 수 없는 리프 아래에도 할당될 수 있어서, 그 리프로 나열한다.
+// 경로만으로는 어느 조상이 리프인지 알 수 없어서 호스트에 묻는다.
 func (a *App) ancestorLeaves(ents []*forge.Entry) (map[string]*forge.Entry, error) {
 	leaves := make(map[string]*forge.Entry)
 	for _, query := range ancestorLeafQueries(ents, a.config.LeafEntryType) {
@@ -218,8 +218,8 @@ func (a *App) ancestorLeaves(ents []*forge.Entry) (map[string]*forge.Entry, erro
 	return leaves, nil
 }
 
-// ancestorLeafQueries returns the searches for the leaf type entries among the ancestors of the given entries.
-// Each ancestor is asked once, and the paths are split so that one search holds maxPathsPerSearch at most.
+// ancestorLeafQueries는 주어진 항목들의 조상 중에서 리프 타입 항목을 찾는 검색들을 반환한다.
+// 조상마다 한 번만 묻고, 한 검색에 경로가 maxPathsPerSearch개를 넘지 않게 나눈다.
 func ancestorLeafQueries(ents []*forge.Entry, leafType string) []string {
 	paths := make([]string, 0)
 	for _, e := range ents {
@@ -234,11 +234,11 @@ func ancestorLeafQueries(ents []*forge.Entry, leafType string) []string {
 	return queries
 }
 
-// foldIntoLeaves replaces the entries below a leaf with the topmost leaf above them,
-// so the list holds only entries the app can go to, each once.
-// It also returns the names of the elements the replaced entries belong to, by leaf path.
-// An element is a direct child of a leaf.
-// A leaf that is assigned itself gets no element names, as the whole leaf is the user's.
+// foldIntoLeaves는 리프 아래의 항목을 그 위의 가장 높은 리프로 바꾼다.
+// 그래서 목록에는 앱이 갈 수 있는 항목만 한 번씩 남는다.
+// 바뀐 항목들이 속한 요소의 이름도 리프 경로별로 반환한다.
+// 요소는 리프의 바로 아래 자식이다.
+// 리프 자체가 할당되었으면 리프 전체가 사용자의 것이므로 요소 이름을 주지 않는다.
 func foldIntoLeaves(ents []*forge.Entry, leaves map[string]*forge.Entry) ([]*forge.Entry, map[string][]string) {
 	folded := make([]*forge.Entry, 0, len(ents))
 	elems := make(map[string][]string)
@@ -272,7 +272,7 @@ func foldIntoLeaves(ents []*forge.Entry, leaves map[string]*forge.Entry) ([]*for
 	return folded, elems
 }
 
-// ancestorPaths returns ancestors of a path from the closest one, without the root.
+// ancestorPaths는 경로의 조상들을 가까운 것부터, 루트는 빼고 반환한다.
 func ancestorPaths(pth string) []string {
 	paths := make([]string, 0)
 	for {

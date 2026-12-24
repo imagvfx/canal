@@ -141,7 +141,7 @@ window.onclick = async function(ev) {
 			scenes.forEach(s => s.classList.remove("selected"));
 			scene.classList.add("selected");
 			if (ev.detail == 2) {
-				// double click
+				// 더블 클릭
 				let now = Date.now();
 				let ellapsed = now - lastSceneClick;
 				if (ellapsed < 300) {
@@ -234,13 +234,13 @@ window.onmouseover = async function(ev) {
 	}
 }
 
-// toggleMyTasks turns my tasks on or off and shows the list of the new mode.
+// toggleMyTasks는 my tasks를 켜거나 끄고, 새 모드의 목록을 보여준다.
 async function toggleMyTasks(on: boolean) {
 	try {
 		await App.SetAssignedOnly(on);
 	} catch (err) {
-		// The option may not be restored when user run the App next time.
-		// But not a fatal error. Just log it.
+		// 다음에 앱을 켤 때 옵션이 되살아나지 않을 수 있다.
+		// 하지만 치명적인 에러는 아니다. 로그만 남긴다.
 		console.log(err);
 	}
 	try {
@@ -257,19 +257,19 @@ async function toggleMyTasks(on: boolean) {
 	}
 }
 
-// toggleTaskStatusFilter turns the status filter on or off and reloads the tasks.
+// toggleTaskStatusFilter는 상태 필터를 켜거나 끄고, 태스크를 다시 불러온다.
 async function toggleTaskStatusFilter(on: boolean) {
 	try {
 		await App.SetTaskStatusFilter(on);
 	} catch (err) {
-		// same as the my tasks option, not a fatal error.
+		// my tasks 옵션과 마찬가지로 치명적인 에러가 아니다.
 		console.log(err);
 	}
 	reloadTaskView().catch(logError);
 }
 
-// toggleTaskStatus adds the status to the picked ones, or removes it when it is picked.
-// The tasks are reloaded only when the filter is on.
+// toggleTaskStatus는 상태를 고른 것에 더하거나, 이미 골랐으면 뺀다.
+// 필터가 켜져 있을 때만 태스크를 다시 불러온다.
 async function toggleTaskStatus(status: string) {
 	let app = await App.State();
 	let picked = app.Options.TaskStatuses as string[];
@@ -281,7 +281,7 @@ async function toggleTaskStatus(status: string) {
 	try {
 		await App.SetTaskStatuses(picked);
 	} catch (err) {
-		// same as the my tasks option, not a fatal error.
+		// my tasks 옵션과 마찬가지로 치명적인 에러가 아니다.
 		console.log(err);
 	}
 	if (app.Options.TaskStatusFilter) {
@@ -293,20 +293,20 @@ async function toggleTaskStatus(status: string) {
 	}
 }
 
-// setTaskGroupBy changes the level the tasks are grouped by.
-// It goes up to the new group level when the current path is below it.
+// setTaskGroupBy는 태스크를 묶는 단계를 바꾼다.
+// 현재 경로가 새 단계보다 아래면 그 단계까지 올라간다.
 async function setTaskGroupBy(groupBy: string) {
 	try {
 		await App.SetTaskGroupBy(groupBy);
 	} catch (err) {
-		// same as the my tasks option, not a fatal error.
+		// my tasks 옵션과 마찬가지로 치명적인 에러가 아니다.
 		console.log(err);
 	}
 	try {
 		let app = await App.State();
 		if (app.AtLeaf) {
 			if (app.TaskPaths.includes(app.Path)) {
-				// opened from the task list, go up to its new group level.
+				// 태스크 목록에서 열었으니, 새로 묶는 단계까지 올라간다.
 				rememberPath(app.Path);
 				await App.GoTo(taskListParent(app.Path, groupBy));
 				await redrawAll();
@@ -331,7 +331,7 @@ async function setTaskGroupBy(groupBy: string) {
 	}
 }
 
-// reloadTaskView refreshes tasks at the current folder, or goes up to the task list from a leaf.
+// reloadTaskView는 현재 폴더의 태스크를 새로 고치거나, 리프에서는 태스크 목록으로 올라간다.
 async function reloadTaskView() {
 	rememberSelected();
 	let app = await App.State();
@@ -344,8 +344,8 @@ async function reloadTaskView() {
 	setSelected(true);
 }
 
-// showMyTasks searches tasks again, and shows them at the current path when the task list has it.
-// From a leaf or a path below the group level, it goes up to the level that lists it.
+// showMyTasks는 태스크를 다시 찾고, 태스크 목록에 현재 경로가 있으면 거기서 보여준다.
+// 리프나 묶는 단계보다 아래의 경로에서는, 그것을 나열하는 단계까지 올라간다.
 async function showMyTasks() {
 	let app = await App.State();
 	let groupBy = app.Options.TaskGroupBy;
@@ -489,7 +489,7 @@ window.onkeydown = async function(ev) {
 		currentApp = app;
 	}
 
-	// NOTE: metaKey is used instead of both ctrl or alt on mac
+	// NOTE: 맥에서는 ctrl과 alt 둘 다 대신 metaKey를 쓴다
 	let ctrlLike = ev.ctrlKey || ev.metaKey;
 	if (ctrlLike) {
 		ev.preventDefault();
@@ -514,7 +514,7 @@ window.onkeydown = async function(ev) {
 		}
 		if (ev.code == "KeyV") {
 			let path = await App.GetClipboardText();
-			// use the first line, when pasted text is multi-line.
+			// 붙여넣은 글이 여러 줄이면 첫 줄을 쓴다.
 			path = path.trim();
 			path = path.split("\n")[0];
 			path = path.trim();
@@ -587,11 +587,11 @@ window.onkeydown = async function(ev) {
 		return;
 	}
 
-	// keyboard navigation
+	// 키보드 이동
 	if (ev.code == "ArrowUp") {
 		let items = document.querySelectorAll(".item:not(.hidden)") as NodeListOf<HTMLElement>;
 		if (!items) {
-			// there isn't any item.
+			// 항목이 하나도 없다.
 			return;
 		}
 		let idx = -1
@@ -621,7 +621,7 @@ window.onkeydown = async function(ev) {
 	} else if (ev.code == "ArrowDown") {
 		let items = document.querySelectorAll(".item:not(.hidden)") as NodeListOf<HTMLElement>;
 		if (items.length == 0) {
-			// there isn't any item.
+			// 항목이 하나도 없다.
 			return;
 		}
 		let idx = -1
@@ -727,12 +727,12 @@ window.onkeydown = async function(ev) {
 	}
 
 	if (!app.AtLeaf) {
-		// there are already hidden scenes, will conflict with search
+		// 이미 숨겨진 씬이 있어서 검색과 충돌한다
 		if (
 			ev.code.startsWith("Key") || ev.code.startsWith("Digit") || ev.code.startsWith("Numpad") ||
 			ev.code == "Minus" || ev.code == "Backspace" || ev.code == "Escape"
 		) {
-			// wierd, but Minus also represent underscore
+			// 이상하지만 Minus가 밑줄도 나타낸다
 			let entryList = document.querySelector("#entryList") as HTMLElement;
 			let search = entryList.dataset.search as string;
 			if (!search) {
@@ -758,9 +758,9 @@ window.onkeydown = async function(ev) {
 			}
 			let sel = document.querySelector(".item.selected") as HTMLElement;
 			if (!sel || (sel && sel.classList.contains("hidden"))) {
-				// need to select a new item
+				// 새 항목을 선택해야 한다
 				if (sel) {
-					// hidden item shouldn't be selected.
+					// 숨겨진 항목은 선택하면 안 된다.
 					sel.classList.remove("selected");
 				}
 				let firstItem = document.querySelector(".item:not(.hidden)") as HTMLElement;
@@ -866,7 +866,7 @@ window.onkeyup = async function(ev) {
 function copyToClipboard(msg: string) {
 	let t = document.createElement("textarea");
 	t.value = msg;
-	t.style.position = "fixed"; // prevents scrolling
+	t.style.position = "fixed"; // 스크롤을 막는다
 	document.body.appendChild(t);
 	t.focus();
 	t.select();
@@ -912,7 +912,7 @@ async function redrawAll(): Promise<void> {
 		redrawCurrentEntry(app);
 		redrawSiblingButtons(app).catch(logError);
 		redrawEntryList(app);
-		// the address line shows where the selection of the list leads.
+		// 주소줄은 목록의 선택이 어디로 이어지는지 보여준다.
 		setCurrentPath(app);
 		redrawInfoArea(app).catch(logError);
 		redrawProgramsBar(app);
@@ -967,13 +967,13 @@ async function redrawOptionBar(app: any) {
 	await refreshOpenDirButton(openDirButton, app.Path);
 }
 
-// redrawTaskStatusMenu draws the filter toggle, the status button, and the statuses in the popup.
+// redrawTaskStatusMenu는 필터 토글, 상태 버튼, 팝업 안의 상태들을 그린다.
 async function redrawTaskStatusMenu(app: any) {
 	let menu = querySelector("#taskStatusMenu");
 	let popup = querySelector("#taskStatusPopup");
 	let toggle = querySelector("#taskStatusToggle");
 	let button = querySelector("#taskStatusButton");
-	// the options stay shown but do not work, when my tasks is off.
+	// my tasks가 꺼져 있으면 옵션들은 보이지만 동작하지 않는다.
 	let disabled = !app.User || !app.Options.AssignedOnly;
 	toggle.classList.toggle("disabled", disabled);
 	button.classList.toggle("disabled", disabled);
@@ -1001,7 +1001,7 @@ async function redrawTaskStatusMenu(app: any) {
 		children.push(div);
 	}
 	if (app != currentApp) {
-		// redrawn with a newer state while waiting.
+		// 기다리는 동안 더 새로운 상태로 다시 그려졌다.
 		return;
 	}
 	toggle.classList.toggle("on", app.Options.TaskStatusFilter);
@@ -1017,15 +1017,15 @@ async function redrawTaskStatusMenu(app: any) {
 	}
 }
 
-// leadPath returns the path the right key would follow from the selection.
-// It is the remembered path below the selected item, or below the current path when nothing is selected.
-// It is "" when the right key leads nowhere.
+// leadPath는 선택에서 오른쪽 키가 따라갈 경로를 반환한다.
+// 선택한 항목 아래의 기억된 경로이고, 선택이 없으면 현재 경로 아래의 기억된 경로다.
+// 오른쪽 키로 갈 곳이 없으면 ""다.
 function leadPath(app: any): string {
 	let entryList = document.querySelector("#entryList") as HTMLElement;
 	let sel = entryList.querySelector(".item.selected:not(.hidden)") as HTMLElement;
 	if (sel) {
 		if (!sel.dataset.path) {
-			// a scene.
+			// 씬이다.
 			return "";
 		}
 		return rememberedPath(sel.dataset.path);
@@ -1037,7 +1037,7 @@ function leadPath(app: any): string {
 	return lead;
 }
 
-// redrawPathTrail draws the address line again, after the selection changed.
+// redrawPathTrail은 선택이 바뀐 뒤 주소줄을 다시 그린다.
 function redrawPathTrail() {
 	if (!currentApp) {
 		return;
@@ -1045,13 +1045,11 @@ function redrawPathTrail() {
 	setCurrentPath(currentApp);
 }
 
-// setCurrentPath draws the current path in the address line, as links to each part.
-// The path the right key would follow from the selection comes after it in a faint color.
-// drawStatusDot colors dot with the status of ent, as forge draws its statusDot.
-// With temp, the temp status of ent is drawn over the color.
-// The dot is grey when ent has no status.
+// drawStatusDot은 forge가 statusDot을 그리듯이, ent의 상태로 dot을 칠한다.
+// temp를 주면 ent의 임시 상태를 색 위에 그린다.
+// ent에 상태가 없으면 점은 회색이다.
 async function drawStatusDot(dot: HTMLElement, ent: any, temp: boolean) {
-	// an entry without any property comes with null.
+	// 속성이 하나도 없는 항목은 null로 온다.
 	let props = ent.Property || {};
 	let status = "";
 	if (props["status"]) {
@@ -1068,12 +1066,14 @@ async function drawStatusDot(dot: HTMLElement, ent: any, temp: boolean) {
 	}
 	let tempProp = props["temp_status"];
 	if (temp && tempProp && tempProp.Value.trim() != "") {
-		// forge takes a temp status that is not blank as set.
+		// forge는 공백이 아닌 임시 상태를 설정된 것으로 본다.
 		dot.classList.add("temp");
 		dot.title += " (temp)";
 	}
 }
 
+// setCurrentPath는 현재 경로를 각 부분으로 가는 링크로 주소줄에 그린다.
+// 선택에서 오른쪽 키가 따라갈 경로가 그 뒤에 옅은 색으로 온다.
 function setCurrentPath(app: any) {
 	let currentPath = querySelector("#currentPath");
 	let children = [];
@@ -1137,7 +1137,7 @@ function setCurrentPath(app: any) {
 		let gotoPath = trailGoto + "/" + t;
 		trailGoto = gotoPath;
 		if (app.Path != "/" || i != 0) {
-			// the root already ends with a slash.
+			// 루트는 이미 슬래시로 끝난다.
 			let slash = document.createElement("span");
 			slash.innerText = "/"
 			slash.classList.add("link", "trail");
@@ -1151,7 +1151,7 @@ function setCurrentPath(app: any) {
 				await App.GoTo(gotoPath);
 				await redrawAll();
 			} catch (err: any) {
-				// the path comes from memory, the entry might be gone.
+				// 기억에서 온 경로라서 항목이 사라졌을 수 있다.
 				logError(err);
 				return;
 			}
@@ -1179,7 +1179,7 @@ function redrawCurrentEntry(app: any) {
 
 let thumbnailObserver: IntersectionObserver | null = null;
 
-// taskGroupDepth returns the path depth of the group-by level, 0 when tasks are not grouped.
+// taskGroupDepth는 묶는 단계의 경로 깊이를 반환한다. 태스크를 묶지 않으면 0이다.
 function taskGroupDepth(groupBy: string): number {
 	switch (groupBy) {
 	case "show":
@@ -1193,18 +1193,18 @@ function taskGroupDepth(groupBy: string): number {
 	}
 }
 
-// pathDepth returns the number of names in the path.
+// pathDepth는 경로에 들어 있는 이름의 개수를 반환한다.
 function pathDepth(path: string): number {
 	return path.split("/").filter(p => p != "").length;
 }
 
-// pathPrefix returns the first depth names of the path as a path.
+// pathPrefix는 경로의 앞 depth개 이름을 경로로 반환한다.
 function pathPrefix(path: string, depth: number): string {
 	let parts = path.split("/").filter(p => p != "").slice(0, depth);
 	return parts.length == 0 ? "/" : "/" + parts.join("/");
 }
 
-// taskListParent returns the folder that lists the task of the path under the grouping.
+// taskListParent는 묶는 방식에 따라 경로의 태스크를 나열하는 폴더를 반환한다.
 function taskListParent(path: string, groupBy: string): string {
 	let depth = Math.min(taskGroupDepth(groupBy), Math.max(0, pathDepth(path) - 1));
 	return pathPrefix(path, depth);
@@ -1327,9 +1327,9 @@ function redrawEntryList(app: any) {
 	}
 }
 
-// showInEntryList scrolls only the entry list to show the item.
-// scrollIntoView would also scroll the page, which moves the whole app.
-// With "start" the item goes to the top, with "nearest" the list moves the least to show it.
+// showInEntryList는 항목이 보이도록 항목 목록만 스크롤한다.
+// scrollIntoView는 페이지까지 스크롤해서 앱 전체를 움직인다.
+// "start"면 항목이 맨 위로 가고, "nearest"면 항목이 보일 만큼만 목록이 움직인다.
 function showInEntryList(item: Element, block: "start" | "nearest") {
 	let list = document.querySelector("#entryList") as HTMLElement;
 	let listTop = list.getBoundingClientRect().top + list.clientTop;
@@ -1345,11 +1345,11 @@ function showInEntryList(item: Element, block: "start" | "nearest") {
 	}
 }
 
-// pickedChild keeps the name of the child the user picked last in each folder, while the app runs.
-// It is the only memory of the selection: the list, the address line, and the keys all read it.
+// pickedChild는 앱이 켜져 있는 동안, 폴더마다 사용자가 마지막으로 고른 자식의 이름을 담는다.
+// 선택에 대한 유일한 기억이다: 목록, 주소줄, 키가 모두 이것을 읽는다.
 let pickedChild: {[folder: string]: string} = {};
 
-// rememberPath sets the picked child of every folder on the way to the path.
+// rememberPath는 경로까지 가는 길의 모든 폴더에 고른 자식을 정한다.
 function rememberPath(path: string) {
 	let toks = path.split("/");
 	for (let i = 1; i < toks.length; i++) {
@@ -1361,8 +1361,8 @@ function rememberPath(path: string) {
 	}
 }
 
-// rememberedPath follows the picked children down from the folder, and returns where they end.
-// It is the folder itself when nothing was picked in it.
+// rememberedPath는 폴더에서 고른 자식들을 따라 내려가, 끝나는 곳을 반환한다.
+// 그 폴더에서 고른 것이 없으면 폴더 자신이다.
 function rememberedPath(folder: string): string {
 	let p = folder;
 	while (true) {
@@ -1378,8 +1378,8 @@ function rememberedPath(folder: string): string {
 	return p;
 }
 
-// rememberSelected remembers the selected item, or the current path when no entry is selected.
-// It is for before an option draws the list again, as the selected item may be one the user did not pick.
+// rememberSelected는 선택한 항목을, 선택한 항목이 없으면 현재 경로를 기억한다.
+// 옵션이 목록을 다시 그리기 전에 쓴다. 선택한 항목이 사용자가 고르지 않은 것일 수 있어서다.
 function rememberSelected() {
 	let sel = document.querySelector("#entryList .item.selected") as HTMLElement;
 	if (sel && sel.dataset.path) {
@@ -1390,9 +1390,9 @@ function rememberSelected() {
 	rememberPath(currentEntry.dataset.path as string);
 }
 
-// goUp goes up from the path and selects the item it came from.
-// It keeps going up while that item is not listed, so the view does not stop with nothing selected.
-// The folders it passes are not drawn.
+// goUp은 경로에서 위로 올라가, 떠나온 항목을 선택한다.
+// 그 항목이 나열되지 않는 동안은 계속 올라가서, 아무것도 선택되지 않은 채 멈추지 않는다.
+// 지나가는 폴더들은 그리지 않는다.
 async function goUp(path: string) {
 	let app = await App.State();
 	let at = path;
@@ -1404,7 +1404,7 @@ async function goUp(path: string) {
 			parent = "/";
 		}
 		if (app.Options.AssignedOnly) {
-			// levels below the group level are not listed, go back to the group level.
+			// 묶는 단계보다 아래의 단계는 나열되지 않으니, 묶는 단계로 돌아간다.
 			parent = taskListParent(at, app.Options.TaskGroupBy);
 		}
 		await App.GoTo(parent);
@@ -1427,12 +1427,12 @@ async function goUp(path: string) {
 	setSelected(true);
 }
 
-// siblingPath returns the task next to the current one, or the previous one when dir is -1.
-// In my tasks it is the next task that was found.
-// Out of my tasks it is not a sibling in the strict sense, but the task of the same name
-// below a sibling of its parent, such as from 010/comp to 020/comp.
-// The sibling tasks of one parent are of other kinds, so the same task of the next parent is the one beside it.
-// It is "" at a folder, or when there is no such task.
+// siblingPath는 현재 태스크의 다음 태스크를, dir이 -1이면 이전 태스크를 반환한다.
+// my tasks에서는 찾은 태스크 중 다음 것이다.
+// my tasks가 아니면 엄밀한 뜻의 형제가 아니라, 부모의 형제 아래에 있는
+// 같은 이름의 태스크다. 010/comp에서 020/comp로 가는 식이다.
+// 한 부모의 형제 태스크들은 서로 다른 종류라서, 다음 부모의 같은 태스크가 바로 옆의 것이다.
+// 폴더에서나, 그런 태스크가 없으면 ""다.
 async function siblingPath(app: any, dir: number): Promise<string> {
 	let path = app.Path;
 	if (!app.AtLeaf) {
@@ -1464,7 +1464,7 @@ async function siblingPath(app: any, dir: number): Promise<string> {
 		try {
 			await App.GetEntry(task);
 		} catch (err) {
-			// the sibling does not have the task, pass it.
+			// 이 형제에는 그 태스크가 없으니 지나간다.
 			continue;
 		}
 		return task;
@@ -1472,8 +1472,8 @@ async function siblingPath(app: any, dir: number): Promise<string> {
 	return "";
 }
 
-// goSibling goes to the task siblingPath gives.
-// Nothing moves when there is none.
+// goSibling은 siblingPath가 주는 태스크로 간다.
+// 없으면 아무것도 움직이지 않는다.
 async function goSibling(dir: number) {
 	let app = await App.State();
 	let target = await siblingPath(app, dir);
@@ -1498,23 +1498,23 @@ async function goSibling(dir: number) {
 	}
 }
 
-// redrawSiblingButtons dims the buttons that have nowhere to go.
+// redrawSiblingButtons는 갈 곳이 없는 버튼을 흐리게 한다.
 async function redrawSiblingButtons(app: any) {
 	let buttons: [string, number][] = [["#prevSiblingButton", -1], ["#nextSiblingButton", 1]];
 	for (let [id, dir] of buttons) {
 		let target = await siblingPath(app, dir);
 		let state = await App.State();
 		if (state.Path != app.Path) {
-			// the view moved while looking, the buttons are drawn again for the new path.
+			// 찾는 동안 화면이 옮겨졌다. 버튼은 새 경로에서 다시 그려진다.
 			return;
 		}
 		querySelector(id).classList.toggle("disabled", target == "");
 	}
 }
 
-// goDown goes to the end of the faint path in the address line.
-// It is for when the item on the remembered path is not listed, so nothing is selected.
-// It does not stop on the way, as the next item might not be listed there either.
+// goDown은 주소줄의 옅은 경로 끝으로 간다.
+// 기억된 경로의 항목이 나열되지 않아 아무것도 선택되지 않았을 때 쓴다.
+// 다음 항목도 거기에 나열되지 않을 수 있어서 도중에 멈추지 않는다.
 async function goDown(app: any) {
 	let target = leadPath(app);
 	if (target == "") {
@@ -1523,7 +1523,7 @@ async function goDown(app: any) {
 	try {
 		await App.GoTo(target);
 	} catch (err) {
-		// the entry might be gone. keep the remembered path, the down key ends this.
+		// 항목이 사라졌을 수 있다. 기억된 경로는 그대로 둔다. 아래 키를 누르면 끝난다.
 		logError(err);
 		return;
 	}
@@ -1531,15 +1531,15 @@ async function goDown(app: any) {
 	setSelected(true);
 }
 
-// selectedAt is the path setSelected ran for last, to know whether the view moved since then.
+// selectedAt은 setSelected가 마지막으로 실행된 경로다. 그 뒤로 화면이 옮겨졌는지 알기 위해 둔다.
 let selectedAt = "";
 
-// setSelected selects the item on the path remembered for the current folder.
-// In my tasks a task is listed by its full path, so the item can be any step of that path.
-// When that item is not listed, nothing is selected after the view moved,
-// so the right key can still go along the path.
-// The first item is selected instead when the same folder was drawn again, or when nothing is remembered.
-// Without fallbackSelection the first item is never selected.
+// setSelected는 현재 폴더에 기억된 경로 위의 항목을 선택한다.
+// my tasks에서는 태스크가 전체 경로로 나열되므로, 그 경로의 어느 단계든 항목일 수 있다.
+// 그 항목이 나열되지 않으면, 화면이 옮겨진 뒤에는 아무것도 선택하지 않는다.
+// 그래야 오른쪽 키로 그 경로를 계속 따라갈 수 있다.
+// 같은 폴더를 다시 그렸거나 기억된 것이 없으면 대신 첫 항목을 선택한다.
+// fallbackSelection이 없으면 첫 항목을 선택하는 일은 없다.
 function setSelected(fallbackSelection: boolean) {
 	let entryList = document.querySelector("#entryList") as HTMLElement;
 	let currentEntry = document.querySelector("#currentEntry") as HTMLElement;
@@ -1564,7 +1564,7 @@ function setSelected(fallbackSelection: boolean) {
 	if (sel) {
 		sel.classList.add("selected");
 		showInEntryList(sel, "start");
-		// show 1 + 1/2 items above selected item, if possible.
+		// 가능하면 선택한 항목 위로 항목 1개 반을 보여준다.
 		entryList.scrollTop -= 70;
 		showInEntryList(sel, "nearest");
 	}
@@ -1591,11 +1591,11 @@ async function onclickElement(div: HTMLElement, fallbackSelection: boolean) {
 	}
 }
 
-// selectElement selects the first scene that belongs to one of the elements.
+// selectElement는 요소들 중 하나에 속한 첫 씬을 선택한다.
 function selectElement(elems: string[]) {
 	let scenes = querySelectorAll("#entryList .scene.latest");
 	for (let scene of Array.from(scenes)) {
-		// the main element doesn't have a name in scene files.
+		// 메인 요소는 씬 파일에 이름이 없다.
 		let elem = scene.dataset.elem || "main";
 		if (!elems.includes(elem)) {
 			continue;
@@ -1694,7 +1694,7 @@ async function redrawInfoArea(app: any) {
 
 	let children = [];
 	for (let ent of ents) {
-		// draw entry info from root to current entry
+		// 루트부터 현재 항목까지 항목 정보를 그린다
 		if (ent.Path == "/") {
 			continue;
 		}
@@ -1826,8 +1826,8 @@ async function redrawInfoArea(app: any) {
 		children.push(entDiv);
 	}
 	for (let ent of ents) {
-		// when we are in a shot or asset, it will show the parts
-		// so we can navigate conviniently
+		// 샷이나 에셋 안에 있으면 파트들을 보여줘서
+		// 편하게 옮겨 다닐 수 있게 한다
 		if (!(ent.Type == "shot" || ent.Type == "asset")) {
 			continue
 		}
@@ -1884,7 +1884,7 @@ async function refreshOpenDirButton(btn: any, ent: any) {
 function toggleAddProgramLinkPopup() {
 	let popup = querySelector("#addProgramLinkPopup");
 	let hidden = popup.classList.contains("hidden");
-	// should unhide the popup to get bounding rect
+	// bounding rect를 얻으려면 팝업을 숨김에서 풀어야 한다
 	popup.classList.remove("hidden");
 	let rect = popup.getBoundingClientRect();
 	if (hidden) {
