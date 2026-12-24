@@ -14,10 +14,10 @@ func TestSortEntries(t *testing.T) {
 	}
 	ents := func() []*forge.Entry {
 		return []*forge.Entry{
-			ent("/s1/shot/sq01/010/comp", "part", "2026-01-03"),
-			ent("/s1/shot/sq01/010/fx", "part", ""),
-			ent("/s1/shot/sq01/010/sub", "shot", "2026-01-01"),
-			ent("/s1/shot/sq01/010/light", "part", "2026-01-02"),
+			ent("/s1/shot/sq01/020/comp", "part", "2026-01-03"),
+			ent("/s1/shot/sq01/010/comp", "part", ""),
+			ent("/s1/shot/sq01/030", "shot", "2026-01-01"),
+			ent("/s1/shot/sq01/010/fx", "part", "2026-01-02"),
 		}
 	}
 	cases := []struct {
@@ -28,17 +28,17 @@ func TestSortEntries(t *testing.T) {
 		{
 			label:   "no sorter",
 			sorters: nil,
-			want:    []string{"/s1/shot/sq01/010/comp", "/s1/shot/sq01/010/fx", "/s1/shot/sq01/010/light", "/s1/shot/sq01/010/sub"},
+			want:    []string{"/s1/shot/sq01/010/comp", "/s1/shot/sq01/010/fx", "/s1/shot/sq01/020/comp", "/s1/shot/sq01/030"},
 		},
 		{
 			label:   "ascending",
 			sorters: map[string]Sorter{"part": {Property: "due"}},
-			want:    []string{"/s1/shot/sq01/010/light", "/s1/shot/sq01/010/comp", "/s1/shot/sq01/010/fx", "/s1/shot/sq01/010/sub"},
+			want:    []string{"/s1/shot/sq01/010/fx", "/s1/shot/sq01/020/comp", "/s1/shot/sq01/010/comp", "/s1/shot/sq01/030"},
 		},
 		{
 			label:   "descending",
 			sorters: map[string]Sorter{"part": {Property: "due", Descending: true}},
-			want:    []string{"/s1/shot/sq01/010/comp", "/s1/shot/sq01/010/light", "/s1/shot/sq01/010/fx", "/s1/shot/sq01/010/sub"},
+			want:    []string{"/s1/shot/sq01/020/comp", "/s1/shot/sq01/010/fx", "/s1/shot/sq01/010/comp", "/s1/shot/sq01/030"},
 		},
 	}
 	for _, c := range cases {
