@@ -1045,8 +1045,6 @@ function redrawPathTrail() {
 	setCurrentPath(currentApp);
 }
 
-// setCurrentPath draws the current path in the address line, as links to each part.
-// The path the right key would follow from the selection comes after it in a faint color.
 // drawStatusDot colors dot with the status of ent, as forge draws its statusDot.
 // With temp, the temp status of ent is drawn over the color.
 // The dot is grey when ent has no status.
@@ -1074,6 +1072,8 @@ async function drawStatusDot(dot: HTMLElement, ent: any, temp: boolean) {
 	}
 }
 
+// setCurrentPath draws the current path in the address line, as links to each part.
+// The path the right key would follow from the selection comes after it in a faint color.
 function setCurrentPath(app: any) {
 	let currentPath = querySelector("#currentPath");
 	let children = [];
