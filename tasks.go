@@ -99,6 +99,15 @@ func (a *App) SetTaskSort(prop string) error {
 	return setUserData(a.host, a.session, a.user, "options.task_sort", string(value))
 }
 
+// TaskSortProperties returns the properties tasks can be sorted by.
+func (a *App) TaskSortProperties() []string {
+	filter := a.Global(a.config.LeafEntryType, "property_filter")
+	if filter == nil {
+		return []string{}
+	}
+	return strings.Fields(filter.Value)
+}
+
 // taskEntriesAt returns the entries to list at path while my tasks is on.
 // The tasks, the grouping, and the sorting come from the app, not from the arguments.
 //
