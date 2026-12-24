@@ -1053,8 +1053,10 @@ async function redrawTaskStatusMenu(app: any) {
 		check.innerText = "✓";
 		let dot = document.createElement("div");
 		dot.classList.add("statusDot");
-		dot.style.backgroundColor = await App.TaskStatusColor(status) || "#dddddd";
-		div.append(check, dot, document.createTextNode(status));
+		if (status) {
+			dot.style.backgroundColor = await App.TaskStatusColor(status) || "#dddddd";
+		}
+		div.append(check, dot, document.createTextNode(status || "(none)"));
 		children.push(div);
 	}
 	if (app != currentApp) {

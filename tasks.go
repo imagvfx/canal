@@ -200,8 +200,9 @@ func tasksUnder(dir string, tasks []*forge.Entry) []*forge.Entry {
 }
 
 // PossibleTaskStatuses returns status names that a leaf entry can have.
+// The empty one comes first, for an entry without status.
 func (a *App) PossibleTaskStatuses() []string {
-	names := make([]string, 0)
+	names := []string{""}
 	possible := a.Global(a.config.LeafEntryType, "possible_status")
 	if possible != nil {
 		for _, s := range strings.Fields(possible.Value) {
