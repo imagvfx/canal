@@ -898,6 +898,9 @@ type Options struct {
 	TaskStatuses []string
 	// TaskGroupBy groups tasks by path level ("", "show", "category", or "group").
 	TaskGroupBy string
+	// TaskSort is the sort property of tasks with its direction, like "+due" or "-due".
+	// Tasks are sorted by path when it is empty or a direction alone.
+	TaskSort string
 }
 
 func (a *App) ReloadUserData() error {
@@ -930,6 +933,11 @@ func (a *App) ReloadUserData() error {
 		if err == nil && taskGroupDepths[groupBy] != 0 {
 			a.state.Options.TaskGroupBy = groupBy
 		}
+	}
+	err = json.Unmarshal([]byte(sec.Data["options.task_sort"]), &a.state.Options.TaskSort)
+	if err != nil {
+		// Empty or invalid data. Set the default value.
+		a.state.Options.TaskSort = ""
 	}
 	a.state.ExposedProperties = make(map[string][]string)
 	for key, data := range sec.Data {

@@ -87,6 +87,18 @@ func (a *App) SetTaskGroupBy(groupBy string) error {
 	return setUserData(a.host, a.session, a.user, "options.task_group_by", string(value))
 }
 
+// SetTaskSort sets the sort property of tasks, and remembers it for the next run.
+// The property comes with its direction, like "+due" or "-due".
+// A direction alone, "+" or "-", sorts them by path, and so does an empty one.
+func (a *App) SetTaskSort(prop string) error {
+	a.state.Options.TaskSort = prop
+	value, err := json.Marshal(prop)
+	if err != nil {
+		return err
+	}
+	return setUserData(a.host, a.session, a.user, "options.task_sort", string(value))
+}
+
 // taskEntriesAt returns the entries to list at path while my tasks is on.
 // The tasks and the grouping come from the app, not from the arguments.
 //
