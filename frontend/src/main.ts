@@ -607,11 +607,15 @@ window.onkeydown = async function(ev) {
 			let prog = field.dataset.prog as string;
 			let name = input.value as string;
 			field.classList.add("hidden");
+			log("creating scene file...");
 			App.NewElement(app.Path, name, prog).then(async function() {
 				rememberPath(app.Path);
 				await App.ReloadUserSetting();
 				await App.ReloadEntry();
-			}).then(redrawAll).catch(logError);
+				// redrawAll clears the log, so log after it.
+				await redrawAll();
+				log("scene file created");
+			}).catch(logError);
 		}
 		oninput();
 		return;
