@@ -3,7 +3,7 @@
 import * as App from '../wailsjs/go/main/App.js'
 
 window.onload = async function() {
-	// the count follows the list: its items and the hidden ones among them.
+	// the count follows the list: its items, the hidden ones among them, and the selection.
 	let countObserver = new MutationObserver(redrawEntryCount);
 	countObserver.observe(querySelector("#entryList"), {childList: true, subtree: true, attributes: true, attributeFilter: ["class"]});
 	try {
@@ -1288,11 +1288,24 @@ function taskListParent(path: string, groupBy: string): string {
 }
 
 // redrawEntryCount shows the number of the items shown in the entry list.
+// With a selection, the position of the selected item comes before it, like "3/37".
 // At a leaf it counts the elements, as their folded versions are hidden items too.
 // It shows nothing when nothing is listed.
 function redrawEntryCount() {
 	let shown = Array.from(querySelectorAll("#entryList .entry.item:not(.hidden), #entryList .scene.latest:not(.hidden)"));
 	let count = shown.length > 0 ? String(shown.length) : "";
+	let sel = document.querySelector("#entryList .item.selected") as HTMLElement | null;
+	if (sel) {
+		let elem = sel.closest(".element");
+		if (elem) {
+			// a version takes the position of its element.
+			sel = elem.querySelector(".scene.latest") as HTMLElement;
+		}
+		let i = shown.indexOf(sel);
+		if (i >= 0) {
+			count = (i + 1) + "/" + count;
+		}
+	}
 	querySelector("#entryCount").innerText = count;
 }
 
