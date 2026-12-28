@@ -3,6 +3,9 @@
 import * as App from '../wailsjs/go/main/App.js'
 
 window.onload = async function() {
+	// the count follows the list: its items and the hidden ones among them.
+	let countObserver = new MutationObserver(redrawEntryCount);
+	countObserver.observe(querySelector("#entryList"), {childList: true, subtree: true, attributes: true, attributeFilter: ["class"]});
 	try {
 		await App.Prepare();
 		await redrawAll();
@@ -1282,6 +1285,15 @@ function pathPrefix(path: string, depth: number): string {
 function taskListParent(path: string, groupBy: string): string {
 	let depth = Math.min(taskGroupDepth(groupBy), Math.max(0, pathDepth(path) - 1));
 	return pathPrefix(path, depth);
+}
+
+// redrawEntryCount shows the number of the items shown in the entry list.
+// At a leaf it counts the elements, as their folded versions are hidden items too.
+// It shows nothing when nothing is listed.
+function redrawEntryCount() {
+	let shown = Array.from(querySelectorAll("#entryList .entry.item:not(.hidden), #entryList .scene.latest:not(.hidden)"));
+	let count = shown.length > 0 ? String(shown.length) : "";
+	querySelector("#entryCount").innerText = count;
 }
 
 function redrawEntryList(app: any) {
