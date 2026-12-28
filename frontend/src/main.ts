@@ -390,10 +390,21 @@ async function openScene(scene: HTMLElement) {
 		let elem = scene.dataset.elem as string;
 		let ver = scene.dataset.ver as string;
 		let prog = scene.dataset.prog as string;
+		let msg = "opening scene file...";
+		log(msg);
 		await App.OpenScene(app.Path, elem, ver, prog);
 		rememberPath(app.Path);
 		await App.ReloadUserSetting();
-		redrawAll();
+		// redrawAll clears the log, so log after it.
+		await redrawAll();
+		log(msg);
+		// Clear the message after a few seconds, unless another one replaced it.
+		let bar = querySelector("#statusBar");
+		setTimeout(function() {
+			if (bar.innerText == msg) {
+				clearLog();
+			}
+		}, 3000);
 	} catch(err) {
 		logError(err);
 	}
