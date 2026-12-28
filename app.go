@@ -1305,6 +1305,13 @@ func (a *App) NewElement(path, name, prog string) error {
 	fmt.Println(out)
 	if err != nil {
 		fmt.Println(err)
+		// The last line of the output usually tells what went wrong.
+		lines := strings.Split(strings.TrimSpace(out), "\n")
+		msg := lines[len(lines)-1]
+		if msg == "" {
+			msg = err.Error()
+		}
+		return fmt.Errorf("failed to create scene: %s", msg)
 	}
 	err = a.addRecentPath(path)
 	if err != nil {
@@ -1585,13 +1592,11 @@ func (a *App) OpenScene(path, elem, ver, prog string) error {
 	cmd.Stderr = os.Stderr
 	err = cmd.Start()
 	if err != nil {
-		fmt.Println(err)
+		return fmt.Errorf("failed to open scene: %w", err)
 	}
-	if err == nil {
-		// Reap the child when it exits.
-		// Otherwise it stays as a zombie until canal quits.
-		go cmd.Wait()
-	}
+	// Reap the child when it exits.
+	// Otherwise it stays as a zombie until canal quits.
+	go cmd.Wait()
 	err = a.addRecentPath(path)
 	if err != nil {
 		return err
