@@ -245,6 +245,12 @@ body {
     background-color: #fff;
 }
 
+#entryCount {
+    margin-left: 0.5rem;
+    font-size: 0.8rem;
+    color: #999;
+}
+
 .openDirButton {
     width: 1.3rem;
     height: 1.3rem;
