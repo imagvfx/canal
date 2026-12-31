@@ -715,6 +715,25 @@ func (a *App) ReloadEntry() error {
 	return a.loadEntry(entry, nil)
 }
 
+// dueToShow returns the due of an entry for the entry list to draw.
+// It is nil without a due, and for a finished entry, as forge hides the due of one.
+func (a *App) dueToShow(e *forge.Entry) *forge.Property {
+	due := e.Property["due"]
+	if due == nil || due.Value == "" {
+		return nil
+	}
+	status := ""
+	prop := e.Property["status"]
+	if prop != nil {
+		status = prop.Value
+	}
+	end := a.Global(e.Type, "end_status")
+	if end != nil && isEndStatus(end.Value, status) {
+		return nil
+	}
+	return due
+}
+
 // loadEntry loads the parents and children of entry into state.
 // When parents is nil, it fetches parent entries in parallel with children.
 func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
@@ -792,6 +811,11 @@ func (a *App) loadEntry(entry *forge.Entry, parents []*forge.Entry) error {
 			if prop != nil {
 				slimEntries[i].Property[name] = prop
 			}
+		}
+		// it also draws the due, when there is one to show.
+		due := a.dueToShow(e)
+		if due != nil {
+			slimEntries[i].Property["due"] = due
 		}
 	}
 	a.state.Entries = slimEntries
