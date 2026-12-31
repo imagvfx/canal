@@ -1287,6 +1287,31 @@ function taskListParent(path: string, groupBy: string): string {
 	return pathPrefix(path, depth);
 }
 
+// workdayLeft returns the number of workdays from start to end, skipping weekends.
+// It is negative when end has passed.
+// It is the same as workdayLeft of forge, keep them the same.
+function workdayLeft(start: Date, end: Date): number {
+	let startDay = new Date(start.toDateString());
+	let endDay = new Date(end.toDateString());
+	let day = 24 * 60 * 60 * 1000;
+	let startWeek = startDay.getTime() - (startDay.getDay() * day);
+	let endWeek = endDay.getTime() - (endDay.getDay() * day);
+	let n = (endWeek - startWeek) / (7 * day) * 5;
+	n -= Math.min(startDay.getDay(), 5);
+	n += Math.min(endDay.getDay(), 5);
+	return n;
+}
+
+// ddayForm writes the days left as a d-day, like "D-3", or "D+2" when passed.
+// It is the same as ddayForm of forge, keep them the same.
+function ddayForm(n: number): string {
+	let c = "+";
+	if (n >= 0) {
+		c = "-";
+	}
+	return "D" + c + String(Math.abs(n));
+}
+
 // redrawEntryCount shows the number of the items shown in the entry list.
 // With a selection, the position of the selected item comes before it, like "3/37".
 // At a leaf it counts the elements, as their folded versions are hidden items too.
@@ -1386,6 +1411,16 @@ function redrawEntryList(app: any) {
 				}
 			}
 			div.append(document.createTextNode(label));
+			let due = ent.Property["due"];
+			if (due) {
+				// the same form as forge: workdays left as a d-day, marked when close or passed.
+				let n = workdayLeft(new Date(), new Date(due.Value));
+				let dueLabel = document.createElement("div");
+				dueLabel.classList.add("dueLabel");
+				dueLabel.classList.toggle("coming", n <= 3);
+				dueLabel.innerText = ddayForm(n);
+				div.append(dueLabel);
+			}
 			div.dataset.path = ent.Path;
 			div.dataset.thumbPath = ent.Path;
 			div.onclick = async function() {

@@ -813,6 +813,18 @@ body {
     background-color: #fafafa;
 }
 
+.dueLabel {
+    margin-left: auto;
+    font-size: 0.9rem;
+    padding: 0 3px;
+    border-radius: 2px;
+    user-select: none;
+}
+
+.dueLabel.coming {
+    background-color: #ffcccc;
+}
+
 .item.selected {
     background-color: #cde !important;
     outline: 1px solid #9ab;
