@@ -67,6 +67,20 @@ func (a *App) SetTaskStatuses(stats []string) error {
 	return setUserData(a.host, a.session, a.user, "options.task_statuses", string(value))
 }
 
+// isEndStatus reports whether status is one of endStatuses, the value of the "end_status" global.
+// The names are separated by spaces, and "_" stands for the empty status.
+func isEndStatus(endStatuses, status string) bool {
+	for _, s := range strings.Fields(endStatuses) {
+		if s == "_" {
+			s = ""
+		}
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
 // taskGroupDepths holds the path depth of each level the tasks can be grouped by.
 var taskGroupDepths = map[string]int{
 	"show":     1,
