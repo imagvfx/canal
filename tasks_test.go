@@ -107,6 +107,29 @@ func TestTaskSearchQuery(t *testing.T) {
 	}
 }
 
+func TestIsEndStatus(t *testing.T) {
+	cases := []struct {
+		endStatuses string
+		status      string
+		want        bool
+	}{
+		{endStatuses: "done omit", status: "done", want: true},
+		{endStatuses: "done omit", status: "omit", want: true},
+		{endStatuses: "done omit", status: "wip", want: false},
+		{endStatuses: "done omit", status: "", want: false},
+		{endStatuses: "", status: "", want: false},
+		// "_" stands for the empty status.
+		{endStatuses: "_ done", status: "", want: true},
+		{endStatuses: "_ done", status: "_", want: false},
+	}
+	for _, c := range cases {
+		got := isEndStatus(c.endStatuses, c.status)
+		if got != c.want {
+			t.Fatalf("end statuses %q, status %q: got %v, want %v", c.endStatuses, c.status, got, c.want)
+		}
+	}
+}
+
 func TestPathDepth(t *testing.T) {
 	cases := map[string]int{
 		"/":                0,
